@@ -68,6 +68,26 @@ export function generate(root, profile = `${platform()}-${arch()}`) {
   return manifest;
 }
 
+/** Copy the installed license of each direct dependency whose locked version moved. Scope changes stay manual. */
+export function refreshCatalog(root) {
+  const path = join(root, 'public/licenses/sources.json');
+  const catalog = readJson(path);
+  const lock = readJson(join(root, 'package-lock.json'));
+  const refreshed = [];
+  for (const item of catalog.packages) {
+    const locked = lock.packages[`node_modules/${item.name}`];
+    if (!locked || locked.version === item.version) continue;
+    if (!item.source.startsWith(`node_modules/${item.name}/`) || !item.file.startsWith('public/licenses/packages/') || [item.source, item.file].some(path => path.split('/').includes('..'))) throw new Error(`Invalid catalog path: ${item.name}`);
+    if (readJson(join(root, 'node_modules', item.name, 'package.json')).version !== locked.version) throw new Error(`Installed version differs from lockfile: ${item.name}`);
+    const bytes = readFileSync(join(root, item.source));
+    writeFileSync(join(root, item.file), bytes);
+    Object.assign(item, { version: locked.version, license: locked.license ?? 'UNKNOWN', sha256: digest(bytes) });
+    refreshed.push(item.name);
+  }
+  writeFileSync(path, JSON.stringify(catalog, null, 2) + '\n');
+  return refreshed;
+}
+
 export function check(root) {
   const lockBytes = readFileSync(join(root, 'package-lock.json'));
   const lock = JSON.parse(lockBytes.toString('utf8'));
@@ -136,8 +156,10 @@ export function check(root) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const root = process.cwd();
-    if (process.argv.slice(2).some(arg => arg !== '--check')) throw new Error('Usage: node scripts/license-inventory.mjs [--check]');
-    if (process.argv.includes('--check')) console.log(`License inventory integrity checked: ${check(root)} profiles (not a permission/compliance verdict)`);
+    const args = process.argv.slice(2);
+    if (args.length > 1 || args.some(arg => !['--check', '--catalog'].includes(arg))) throw new Error('Usage: node scripts/license-inventory.mjs [--check|--catalog]');
+    if (args[0] === '--check') console.log(`License inventory integrity checked: ${check(root)} profiles (not a permission/compliance verdict)`);
+    else if (args[0] === '--catalog') console.log(JSON.stringify({ refreshed: refreshCatalog(root) }));
     else {
       const data = generate(root);
       const counts = Object.fromEntries(['not-installed', 'metadata-only', 'notices-collected'].map(value => [value, data.packages.filter(item => item.evidence === value).length]));

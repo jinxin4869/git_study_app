@@ -55,6 +55,16 @@ Next.js内のdist/compiledのLICENSE/NOTICEも収集します。原文はcontent
 
 ## 維持する手順
 
-`npm run licenses:inventory`で実行環境の一覧を更新し、`npm run licenses:check`でlockfile・本文・フォント・独自SVGの整合性を検査します。3環境を更新する場合はmacOS/ARM、Linux/ARM、Linux/x64それぞれで同じlockfileからnpm ciして収集します。Linux/x64はnode:22-bookworm-slim、Linux/ARMは既存Playwrightコンテナで収集しました。収集時に依存のinstall scriptsは実行不要です。
+`npm run licenses:inventory`で実行環境の一覧を更新し、`npm run licenses:check`でlockfile・本文・フォント・独自SVGの整合性を検査します。
+
+lockfileを変えると、3環境の一覧がすべて古くなります。依存を更新したら、macOS/ARMで`npm run licenses:refresh`を実行します。Dockerが必要です。このコマンドは次を行います。
+
+- 直接依存の版と本文を目録（`sources.json`）へ反映する
+- macOS/ARM、Linux/ARM、Linux/x64の一覧を作り直す
+- 最後に整合性を検査する
+
+Linuxの2環境は`node:22-bookworm-slim`で収集します。3環境とも、作業用の一時ディレクトリへnpm 10で`npm ci --ignore-scripts`して収集し、手元の`node_modules`は変更しません。npm 11はwasm向けの任意パッケージの一部（`@emnapi/runtime`・`@img/sharp-wasm32`）を入れないため、npmの版が混ざると、lockfileが同じでも記録が変わります。
+
+npm配布物に本文がなく、上流のコミットから本文を取得したパッケージ（`upstream-evidence.json`）は自動で更新しません。版が変わると`licenses:check`が該当のパッケージ名を表示するので、その版のタグのコミットで本文を確認し、証跡を更新します。
 
 CIには整合性検査と収集器の6テストを追加しました。検査成功は棚卸しの整合性であり、未調査の権利を自動承認するものではありません。フォント/アイコンを意図して変更した場合も、出典・本文・hashを一緒に更新してください。

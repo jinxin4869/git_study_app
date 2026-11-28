@@ -334,8 +334,13 @@
       "optional": true,
       "resolved": "https://registry.npmjs.org/@emnapi/runtime/-/runtime-1.11.3.tgz",
       "integrity": "sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==",
-      "evidence": "not-installed",
-      "notices": []
+      "evidence": "notices-collected",
+      "notices": [
+        {
+          "source": "node_modules/@emnapi/runtime/LICENSE",
+          "sha256": "2088f55c6731498410b20c95ebd345ed4a4a800bf74c0fba4d282fd2a021daaa"
+        }
+      ]
     },
     {
       "location": "node_modules/@emnapi/wasi-threads",
@@ -911,8 +916,13 @@
       "optional": true,
       "resolved": "https://registry.npmjs.org/@img/sharp-wasm32/-/sharp-wasm32-0.35.5.tgz",
       "integrity": "sha512-Ptsga1su4tQx+LLF1ECS9U6nz5kmrXKo6XVbtR48Ke3ZRxxgaWBu7IDtEe1quo8hiupwm6WFqxVlXaSf7IINGQ==",
-      "evidence": "not-installed",
-      "notices": []
+      "evidence": "notices-collected",
+      "notices": [
+        {
+          "source": "node_modules/@img/sharp-wasm32/LICENSE",
+          "sha256": "73ba74dfaa520b49a401b5d21459a8523a146f3b7518a833eea5efa85130bf68"
+        }
+      ]
     },
     {
       "location": "node_modules/@img/sharp-webcontainers-wasm32",
@@ -8906,6 +8916,10 @@
     "1a9c55b2961f5e3062e181fa55666c44d011fc3cc03ed6d4fa4321c51f2a5ec5": {
       "file": "public/licenses/dependency-texts/1a9c55b2961f5e3062e181fa55666c44d011fc3cc03ed6d4fa4321c51f2a5ec5.txt",
       "bytes": 731
+    },
+    "2088f55c6731498410b20c95ebd345ed4a4a800bf74c0fba4d282fd2a021daaa": {
+      "file": "public/licenses/dependency-texts/2088f55c6731498410b20c95ebd345ed4a4a800bf74c0fba4d282fd2a021daaa.txt",
+      "bytes": 1076
     },
     "fcf6eabf68ca96988a6b506b4fdc6cc32535d80eb2e11c79724af5ac6f50262b": {
       "file": "public/licenses/dependency-texts/fcf6eabf68ca96988a6b506b4fdc6cc32535d80eb2e11c79724af5ac6f50262b.txt",
