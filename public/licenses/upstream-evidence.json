@@ -25,42 +25,42 @@
     },
     {
       "name": "@next/env",
-      "version": "15.5.28",
+      "version": "15.5.29",
       "declaredLicense": "MIT",
       "status": "upstream-text-collected",
       "repository": "vercel/next.js",
-      "commit": "195cd6a714086ee0e442cb551da376ad71f37035",
-      "sourceUrl": "https://raw.githubusercontent.com/vercel/next.js/195cd6a714086ee0e442cb551da376ad71f37035/license.md",
+      "commit": "17014e9cf7891cc353ebfd8fb4a407f9e4cbbf47",
+      "sourceUrl": "https://raw.githubusercontent.com/vercel/next.js/17014e9cf7891cc353ebfd8fb4a407f9e4cbbf47/license.md",
       "sha256": "ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224",
       "file": "public/licenses/dependency-texts/ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224.txt",
       "bytes": 1079,
-      "releaseTag": "v15.5.28"
+      "releaseTag": "v15.5.29"
     },
     {
       "name": "@next/eslint-plugin-next",
-      "version": "16.3.8",
+      "version": "16.4.3",
       "declaredLicense": "MIT",
       "status": "upstream-text-collected",
       "repository": "vercel/next.js",
-      "commit": "b0fad0d45eb4c4430fda5eeeb442e8a5af08a5f6",
-      "sourceUrl": "https://raw.githubusercontent.com/vercel/next.js/b0fad0d45eb4c4430fda5eeeb442e8a5af08a5f6/license.md",
+      "commit": "29bbeab09981148ade186e8599ecdede15abc281",
+      "sourceUrl": "https://raw.githubusercontent.com/vercel/next.js/29bbeab09981148ade186e8599ecdede15abc281/license.md",
       "sha256": "ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224",
       "file": "public/licenses/dependency-texts/ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224.txt",
       "bytes": 1079,
-      "releaseTag": "v16.3.8"
+      "releaseTag": "v16.4.3"
     },
     {
       "name": "@next/swc-darwin-arm64",
-      "version": "15.5.28",
+      "version": "15.5.29",
       "declaredLicense": "MIT",
       "status": "upstream-text-collected",
       "repository": "vercel/next.js",
-      "commit": "195cd6a714086ee0e442cb551da376ad71f37035",
-      "sourceUrl": "https://raw.githubusercontent.com/vercel/next.js/195cd6a714086ee0e442cb551da376ad71f37035/license.md",
+      "commit": "17014e9cf7891cc353ebfd8fb4a407f9e4cbbf47",
+      "sourceUrl": "https://raw.githubusercontent.com/vercel/next.js/17014e9cf7891cc353ebfd8fb4a407f9e4cbbf47/license.md",
       "sha256": "ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224",
       "file": "public/licenses/dependency-texts/ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224.txt",
       "bytes": 1079,
-      "releaseTag": "v15.5.28"
+      "releaseTag": "v15.5.29"
     },
     {
       "name": "@rolldown/binding-darwin-arm64",
@@ -103,16 +103,16 @@
     },
     {
       "name": "eslint-config-next",
-      "version": "16.3.8",
+      "version": "16.4.3",
       "declaredLicense": "MIT",
       "status": "upstream-text-collected",
       "repository": "vercel/next.js",
-      "commit": "b0fad0d45eb4c4430fda5eeeb442e8a5af08a5f6",
-      "sourceUrl": "https://raw.githubusercontent.com/vercel/next.js/b0fad0d45eb4c4430fda5eeeb442e8a5af08a5f6/license.md",
+      "commit": "29bbeab09981148ade186e8599ecdede15abc281",
+      "sourceUrl": "https://raw.githubusercontent.com/vercel/next.js/29bbeab09981148ade186e8599ecdede15abc281/license.md",
       "sha256": "ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224",
       "file": "public/licenses/dependency-texts/ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224.txt",
       "bytes": 1079,
-      "releaseTag": "v16.3.8"
+      "releaseTag": "v16.4.3"
     },
     {
       "name": "esrecurse",
@@ -216,29 +216,29 @@
     },
     {
       "name": "@next/swc-linux-arm64-gnu",
-      "version": "15.5.28",
+      "version": "15.5.29",
       "declaredLicense": "MIT",
       "status": "upstream-text-collected",
       "repository": "vercel/next.js",
-      "commit": "195cd6a714086ee0e442cb551da376ad71f37035",
-      "sourceUrl": "https://raw.githubusercontent.com/vercel/next.js/195cd6a714086ee0e442cb551da376ad71f37035/license.md",
+      "commit": "17014e9cf7891cc353ebfd8fb4a407f9e4cbbf47",
+      "sourceUrl": "https://raw.githubusercontent.com/vercel/next.js/17014e9cf7891cc353ebfd8fb4a407f9e4cbbf47/license.md",
       "sha256": "ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224",
       "file": "public/licenses/dependency-texts/ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224.txt",
       "bytes": 1079,
-      "releaseTag": "v15.5.28"
+      "releaseTag": "v15.5.29"
     },
     {
       "name": "@next/swc-linux-arm64-musl",
-      "version": "15.5.28",
+      "version": "15.5.29",
       "declaredLicense": "MIT",
       "status": "upstream-text-collected",
       "repository": "vercel/next.js",
-      "commit": "195cd6a714086ee0e442cb551da376ad71f37035",
-      "sourceUrl": "https://raw.githubusercontent.com/vercel/next.js/195cd6a714086ee0e442cb551da376ad71f37035/license.md",
+      "commit": "17014e9cf7891cc353ebfd8fb4a407f9e4cbbf47",
+      "sourceUrl": "https://raw.githubusercontent.com/vercel/next.js/17014e9cf7891cc353ebfd8fb4a407f9e4cbbf47/license.md",
       "sha256": "ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224",
       "file": "public/licenses/dependency-texts/ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224.txt",
       "bytes": 1079,
-      "releaseTag": "v15.5.28"
+      "releaseTag": "v15.5.29"
     },
     {
       "name": "@rolldown/binding-linux-arm64-gnu",
@@ -324,29 +324,29 @@
     },
     {
       "name": "@next/swc-linux-x64-gnu",
-      "version": "15.5.28",
+      "version": "15.5.29",
       "declaredLicense": "MIT",
       "status": "upstream-text-collected",
       "repository": "vercel/next.js",
-      "commit": "195cd6a714086ee0e442cb551da376ad71f37035",
-      "sourceUrl": "https://raw.githubusercontent.com/vercel/next.js/195cd6a714086ee0e442cb551da376ad71f37035/license.md",
+      "commit": "17014e9cf7891cc353ebfd8fb4a407f9e4cbbf47",
+      "sourceUrl": "https://raw.githubusercontent.com/vercel/next.js/17014e9cf7891cc353ebfd8fb4a407f9e4cbbf47/license.md",
       "sha256": "ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224",
       "file": "public/licenses/dependency-texts/ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224.txt",
       "bytes": 1079,
-      "releaseTag": "v15.5.28"
+      "releaseTag": "v15.5.29"
     },
     {
       "name": "@next/swc-linux-x64-musl",
-      "version": "15.5.28",
+      "version": "15.5.29",
       "declaredLicense": "MIT",
       "status": "upstream-text-collected",
       "repository": "vercel/next.js",
-      "commit": "195cd6a714086ee0e442cb551da376ad71f37035",
-      "sourceUrl": "https://raw.githubusercontent.com/vercel/next.js/195cd6a714086ee0e442cb551da376ad71f37035/license.md",
+      "commit": "17014e9cf7891cc353ebfd8fb4a407f9e4cbbf47",
+      "sourceUrl": "https://raw.githubusercontent.com/vercel/next.js/17014e9cf7891cc353ebfd8fb4a407f9e4cbbf47/license.md",
       "sha256": "ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224",
       "file": "public/licenses/dependency-texts/ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224.txt",
       "bytes": 1079,
-      "releaseTag": "v15.5.28"
+      "releaseTag": "v15.5.29"
     },
     {
       "name": "@rolldown/binding-linux-x64-gnu",

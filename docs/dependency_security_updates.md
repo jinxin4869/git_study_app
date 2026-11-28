@@ -170,3 +170,13 @@ npm ls braces --all
 ```
 
 bracesの修正版または親依存の修正経路が出た時、ESLint 10を必要なpluginが正式サポートした時に別PRで互換更新を検証する。更新PRはlint・typecheck・unit・build・Chromium4サイズ/Firefox/WebKitのE2Eを通し、公開後に対象SHAを記録して公開smokeを実行する。新たな本番警告や現用途の不具合は月次を待たず対応する。ESLint deprecated警告だけを消すために互換性を壊す更新はしない。
+
+## 互換範囲の更新とNext.js 15.5.29（2026-11-28 JST）
+
+Dependabotの[#37](https://github.com/jinxin4869/git_study_app/pull/37)と同じ6件（lucide-react 1.64.0、react/react-dom 19.3.1、@playwright/test 1.64.1、axe-core 4.14.0、eslint-config-next 16.4.3）を取り込み、Next.jsを15.5.28から15.5.29へ上げました。15.5.29は15系のbackport版で、15.5.28までが対象の3件（画像最適化のSVG拒否の回避、Edge runtimeでのHttpOnly cookieの露出、取得した応答を転送する自前ホスト環境での応答の混入）を修正しています。このアプリは`next/image`・Edge runtime・middlewareを使っていません。Next.js 16への更新（[#41](https://github.com/jinxin4869/git_study_app/pull/41)）は今回は採用しません。
+
+上記の手順（npm 11.21.0）で監査した結果、本番依存は0件、全依存はmoderate 7件です。7件はeslint-config-next経由のtypescript-eslintとminimatchで、開発時だけに使います。
+
+ESLint 10（[#40](https://github.com/jinxin4869/git_study_app/pull/40)）は見送ります。eslint-plugin-react 7.37.5、eslint-plugin-jsx-a11y 6.10.2、eslint-plugin-import 2.32.0の最新版のpeerがESLint 9までのためです。
+
+3環境のライセンス一覧と直接依存の目録は`npm run licenses:refresh`で作り直しました。上流から本文を取得している`@next/*`とeslint-config-nextの8件は、v15.5.29とv16.4.3のタグのコミットへ証跡を更新しました。`license.md`の本文のハッシュは、以前の版と同じです。
