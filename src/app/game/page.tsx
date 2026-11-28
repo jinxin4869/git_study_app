@@ -251,6 +251,8 @@ function LearningSession() {
     setIsGoalMet(result?.met ?? false); setCompletionReasons(result?.met ? result.conditions.map(item => item.label) : []);
     setCategory('all'); setSearch(''); setDifficulty('all'); setCompletionFilter('all');
     notify('途中状態を再開しました。');
+    // Later commands skip recording once the goal shows as met, so a missing record must be written here.
+    if (scenario && result?.met && !completedIds.has(scenario.id)) recordCompletion(scenario, result);
   };
   const recordCompletion = (scenario: Scenario, assessment: GoalAssessment) => {
     setIsGoalMet(true);

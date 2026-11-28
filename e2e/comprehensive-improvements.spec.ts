@@ -36,6 +36,17 @@ test('explicit checkpoints resume interactive rebase after reload',async({page})
   await page.getByRole('button',{name:'保存した途中状態を再開',exact:true}).click();await expect(page.getByLabel('コミットの整理')).toHaveValue('pick c2\nfixup c3');
   await run(page,'git rebase --continue');await expect(page.getByText('演習を達成しました！',{exact:true})).toBeVisible();
 });
+test('resuming a checkpoint that already meets the goal records a missing completion',async({page})=>{
+  await page.goto('/game?lesson=level-1-3');await run(page,'git status');await expect(page.getByText('演習を達成しました！',{exact:true})).toBeVisible();
+  await transfer(page);await page.getByRole('button',{name:'現在の途中状態を保存',exact:true}).click();
+  // Stands in for a completion removed by another tab or a partial storage cleanup while the checkpoint survives.
+  await page.evaluate(()=>localStorage.removeItem('git-learning:v1:complete:level-1-3'));
+  await page.reload();await expect(page.getByRole('button',{name:/Level 1-3/})).not.toContainText('完了済み');
+  await transfer(page);await page.getByRole('button',{name:'保存した途中状態を再開',exact:true}).click();
+  await expect(page.getByText('演習を達成しました！',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:/Level 1-3/})).toContainText('完了済み');
+  expect(await page.evaluate(()=>localStorage.getItem('git-learning:v1:complete:level-1-3'))).not.toBeNull();
+});
 test('backup download imports progress and a checkpoint into a fresh browser context',async({page,browser})=>{
   await page.goto('/game?lesson=level-1-3');await run(page,'git status');await transfer(page);await page.getByRole('button',{name:'現在の途中状態を保存',exact:true}).click();
   const downloadPromise=page.waitForEvent('download');await page.getByRole('button',{name:'バックアップを書き出す',exact:true}).click();const download=await downloadPromise;
