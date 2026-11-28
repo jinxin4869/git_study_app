@@ -52,7 +52,7 @@
     },
     {
       "name": "diff",
-      "version": "8.0.4",
+      "version": "9.0.0",
       "license": "BSD-3-Clause",
       "source": "node_modules/diff/LICENSE",
       "file": "public/licenses/packages/diff.txt",

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "profile": "linux-arm64",
-  "lockSha256": "c8fde04acae60d1bf2e4eac0aa4bb2da59b4169b1f79d9f2c5cf8d615e0bbc85",
+  "lockSha256": "6fff0a66c0ecc5ae7cf3c6b3d5d429eb6ec5a85ca0e64d0639603c1b92cd7ce6",
   "packages": [
     {
       "location": "node_modules/@alloc/quick-lru",
@@ -3755,12 +3755,12 @@
     {
       "location": "node_modules/diff",
       "name": "diff",
-      "version": "8.0.4",
+      "version": "9.0.0",
       "license": "BSD-3-Clause",
       "development": false,
       "optional": false,
-      "resolved": "https://registry.npmjs.org/diff/-/diff-8.0.4.tgz",
-      "integrity": "sha512-DPi0FmjiSU5EvQV0++GFDOJ9ASQUVFh5kD+OzOnYdi7n3Wpm9hWWGfB/O2blfHcMVTL5WkQXSnRiK9makhrcnw==",
+      "resolved": "https://registry.npmjs.org/diff/-/diff-9.0.0.tgz",
+      "integrity": "sha512-svtcdpS8CgJyqAjEQIXdb3OjhFVVYjzGAPO8WGCmRbrml64SPw/jJD4GoE98aR7r25A0XcgrK3F02yw9R/vhQw==",
       "evidence": "notices-collected",
       "notices": [
         {
