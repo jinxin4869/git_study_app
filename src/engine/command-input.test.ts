@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { tokenizeCommand } from './command-input';
+import { tokenizeCommand, commandHelp } from './command-input';
 import { GitEngine } from './git-simulator';
 import { scenarios } from './scenarios';
 import { assessGoal } from './goal-checker';
@@ -122,5 +122,36 @@ describe('real Git comparison for reviewed input paths', () => {
       // This simulator stores echo content without the shell's trailing newline.
       expect(shell('git show "HEAD:space name.txt"').stdout.trimEnd()).toBe(state.workingDirectory['space name.txt']);
     } finally { rmSync(directory, { recursive: true, force: true }); }
+  });
+});
+
+describe('help stays in step with the lessons and the engine', () => {
+  it('documents every subcommand, gh pr action and simulate form that a reference solution uses', () => {
+    const subcommandStyle = ['remote', 'stash', 'worktree', 'bisect', 'sparse-checkout', 'submodule', 'lfs'];
+    const overview = commandHelp()!;
+    for (const scenario of scenarios) for (const step of scenario.solution ?? []) {
+      const words = tokenizeCommand(step).tokens.map(token => token.text);
+      if (words[0] === 'git' && subcommandStyle.includes(words[1]) && words[2] && !words[2].startsWith('-')) {
+        const sub = words[2].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        expect(commandHelp(words[1]), `${scenario.id}: ${step}`).toMatch(new RegExp(`(^|[\\s/|\\[])${sub}([\\s/|\\]]|$)`));
+      }
+      if (words[0] === 'gh') expect(overview, `${scenario.id}: ${step}`).toContain(words[2]);
+      if (words[0] === 'simulate') expect(overview, `${scenario.id}: ${step}`).toContain(`simulate ${words[1]}`);
+    }
+  });
+
+  it('prints the same subcommand syntax in help and in the rejection message', () => {
+    const engine = new GitEngine();
+    for (const [command, invalid] of [['stash', 'git stash unknown'], ['remote', 'git remote add origin']] as const) {
+      const syntax = commandHelp(command)!.split('\n')[0].replace(`git ${command} `, '');
+      expect(engine.execute(invalid).message, invalid).toContain(syntax);
+    }
+  });
+
+  it('shows how the simulator differs from real Git and points unknown commands to help', () => {
+    expect(commandHelp('config')).toContain('実Gitとの違い: --global・--localを区別せず');
+    expect(commandHelp('commit')).toContain('実Gitとの違い:');
+    expect(commandHelp('add')).not.toContain('実Gitとの違い:');
+    expect(new GitEngine().execute('npm test').message).toContain('help');
   });
 });
