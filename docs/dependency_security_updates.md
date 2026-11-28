@@ -186,3 +186,7 @@ ESLint 10（[#40](https://github.com/jinxin4869/git_study_app/pull/40)）は見�
 [#38](https://github.com/jinxin4869/git_study_app/pull/38)と同じく、diffを8.0.4から9.0.0へ上げました。このアプリは`diffLines`（コミットの差分）、`diffArrays`（行単位の3-way merge）、`createTwoFilesPatch`（画面の差分表示）を使っています。9.0の主な変更は、ES5対応の終了と、パッチの解析・出力（`parsePatch`・`formatPatch`）の修正です。
 
 画面の差分表示では、`--- a/<file>`・`+++ b/<file>`の末尾に付いていたタブが出なくなります。実Gitの`git diff`と同じ形です。行単位のmergeと実Gitの比較テストを含む単体テストに変化はありません。
+
+## framer-motion 14.7.1（2026-11-28 JST）
+
+[#39](https://github.com/jinxin4869/git_study_app/pull/39)と同じく、framer-motionを12.23.24から14.7.1へ上げました。このアプリが使うのは`motion`と`useReducedMotion`だけです（トップページ、学習画面、コミットグラフ）。13.0は任意依存の`@emotion/is-prop-valid`を外し、14.0は13.0〜13.4との互換のために残していた内部APIを外しました。どちらもこのアプリでは使っていません。React 19はpeerの範囲内です。
