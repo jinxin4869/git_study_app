@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "profile": "linux-x64",
-  "lockSha256": "65be083b8be9e136db0bfc632935a478f7a1509a90209485fa2bd461a19d1973",
+  "lockSha256": "d7949602305a4402932a618d428bea965304dda6986b65ec32e230859927bc06",
   "packages": [
     {
       "location": "node_modules/@alloc/quick-lru",
@@ -4632,12 +4632,12 @@
     {
       "location": "node_modules/framer-motion",
       "name": "framer-motion",
-      "version": "12.23.24",
+      "version": "14.7.1",
       "license": "MIT",
       "development": false,
       "optional": false,
-      "resolved": "https://registry.npmjs.org/framer-motion/-/framer-motion-12.23.24.tgz",
-      "integrity": "sha512-HMi5HRoRCTou+3fb3h9oTLyJGBxHfW+HnNE25tAXOvVx/IvwMHK0cx7IR4a2ZU6sh3IX1Z+4ts32PcYBOqka8w==",
+      "resolved": "https://registry.npmjs.org/framer-motion/-/framer-motion-14.7.1.tgz",
+      "integrity": "sha512-mFDYZxyfeZnpvL/zEQEqLZNYVA/ya47c9TBfZb/PEoNBBVSVvCLkMrCv9U38cuw72W161XENZwZB0+4nIBLEJg==",
       "evidence": "notices-collected",
       "notices": [
         {
@@ -6226,12 +6226,12 @@
     {
       "location": "node_modules/motion-dom",
       "name": "motion-dom",
-      "version": "12.23.23",
+      "version": "14.7.1",
       "license": "MIT",
       "development": false,
       "optional": false,
-      "resolved": "https://registry.npmjs.org/motion-dom/-/motion-dom-12.23.23.tgz",
-      "integrity": "sha512-n5yolOs0TQQBRUFImrRfs/+6X4p3Q4n1dUEqt/H58Vx7OW6RF+foWEgmTVDhIWJIMXOuNNL0apKH2S16en9eiA==",
+      "resolved": "https://registry.npmjs.org/motion-dom/-/motion-dom-14.7.1.tgz",
+      "integrity": "sha512-p9q9F7+HoijbQjUG/cSGNmWS2t1OaAKxkd2RG5gQJRoDwoTap/Khb7K1P5rLW90crnSmx0rcRXzh3Jd5UNrpEw==",
       "evidence": "notices-collected",
       "notices": [
         {
@@ -6243,12 +6243,12 @@
     {
       "location": "node_modules/motion-utils",
       "name": "motion-utils",
-      "version": "12.23.6",
+      "version": "14.7.0",
       "license": "MIT",
       "development": false,
       "optional": false,
-      "resolved": "https://registry.npmjs.org/motion-utils/-/motion-utils-12.23.6.tgz",
-      "integrity": "sha512-eAWoPgr4eFEOFfg2WjIsMoqJTW6Z8MTUCgn/GZ3VRpClWBdnbjryiA3ZSNLyxCTmCQx4RmYX6jX1iWHbenUPNQ==",
+      "resolved": "https://registry.npmjs.org/motion-utils/-/motion-utils-14.7.0.tgz",
+      "integrity": "sha512-woO0/Nb7ys75f94fjvQi/6leiHGvZUYkeHUPEZ3vxsV+9OpEVhkxp01x8MlRwX0zt31EqgXsKDAoBoJLC148Tw==",
       "evidence": "notices-collected",
       "notices": [
         {

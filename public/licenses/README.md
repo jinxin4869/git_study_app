@@ -15,7 +15,7 @@
 | canvas-confetti | 1.9.4 | [ISC](packages/canvas-confetti.txt) |
 | clsx | 2.1.1 | [MIT](packages/clsx.txt) |
 | diff | 9.0.0 | [BSD-3-Clause](packages/diff.txt) |
-| framer-motion | 12.23.24 | [MIT](packages/framer-motion.txt) |
+| framer-motion | 14.7.1 | [MIT](packages/framer-motion.txt) |
 | lucide-react | 1.64.0 | [ISCと同梱の追加表記](packages/lucide-react.txt) |
 | next | 15.5.29 | [MIT](packages/next.txt) |
 | react | 19.3.1 | [MIT](packages/react.txt) |

@@ -52,7 +52,7 @@
     },
     {
       "name": "framer-motion",
-      "version": "12.23.24",
+      "version": "14.7.1",
       "license": "MIT",
       "source": "node_modules/framer-motion/LICENSE.md",
       "file": "public/licenses/packages/framer-motion.txt",
