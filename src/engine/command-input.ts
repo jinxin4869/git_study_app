@@ -86,23 +86,48 @@ const specialHelp: Record<string, string> = {
 const syntaxHelp: Record<string, string> = {
   clean: '-n [-d] / --dry-run [-d]（確認のみ。実削除・パス指定には未対応）',
   add: '<file...> / . / -A / -p [file]', branch: '[name [start]] / -a / -m [old] new / -d|-D name',
-  stash: '[push [-u] [-m "説明"]] / list / show|drop|apply|pop [stash@{番号}]',
-  remote: '[-v] / add name URL / remove name', fetch: '[remote] [branch] [--prune]',
-  pull: '[--rebase|--ff-only] [remote] [branch]', push: '[remote] [branch] [-u] [--tags|--delete|--force-with-lease]',
+  stash: '[push [-u] [-m "説明"]] / save [説明] / list / show|drop [stash@{番号}] / apply|pop [--index] [stash@{番号}]',
+  remote: '[-v] / add <名前> <URL> / set-url <名前> <URL> / remove|rm <名前>', fetch: '[remote] [branch] [--prune]',
+  pull: '[--rebase|--ff-only] [remote] [branch]', push: '[remote] [branch] [-u] [--tags|--delete|--force|--force-with-lease]',
+  log: '[--oneline] [--graph] [--all] [--grep <文字列>] [-- <path>]',
+  diff: '[--cached|--staged] [--name-only] [<commit> [<commit>]] [-- <path>]',
+  show: '[<rev>] / <rev>:<path>',
+  restore: '[--staged|-S] [--worktree|-W] [-s|--source <rev>] <file...|.>',
   rebase: '[-i] <upstream> / --continue / --skip / --abort',
   'cherry-pick': '[-x] <commit...> / --continue / --skip / --abort',
+  revert: '<commit...> / --continue / --skip / --abort',
   worktree: 'list / add [-b branch] path [start] / remove path',
   bisect: 'start / good [commit] / bad [commit] / reset',
   'sparse-checkout': 'init [--cone] / set directory... / list / disable',
   submodule: 'add URL path / status / update [--init|--remote] [path...]', lfs: 'install / track [pattern]',
 };
+/** The same syntax line the engine prints when it rejects a malformed subcommand, so help and errors cannot drift. */
+export const commandSyntax = (command: string) => syntaxHelp[command];
+/** What the simulator deliberately does differently from real Git; shown next to the syntax in every help view. */
+const realGitDifferences: Record<string, string> = {
+  commit: '--fixup・--squash、エディタでのメッセージ入力には未対応です。',
+  config: '--global・--localを区別せず、この模擬リポジトリの設定として保存します。コミットの作成者にはuser.nameを使います。',
+  clone: '模擬環境に登録されたURLだけを受け付け、保存先のディレクトリは指定できません。',
+  log: '--graphは各コミットの先頭に「* [親のID]」を付けるだけで、線のグラフは描きません。--grepは正規表現ではなく部分一致です。',
+  merge: '--squash・マージ戦略の指定には未対応です。行単位の3-way mergeで、ファイル名の変更（rename）は検出しません。',
+  rebase: '--onto・--autosquashには未対応です。対話的rebaseのtodoは、画面の編集欄か simulate rebase todo "pick c2;squash c3" で変更します。',
+  'cherry-pick': 'マージコミットは選べません（-mには未対応）。',
+  revert: 'マージコミットは選べません（-mには未対応）。',
+  push: 'GitHub演習では、mainの削除を常に拒否し、レビューやCIが必要な間はmainへの直接のpushも拒否します（保護ブランチの再現）。',
+  bisect: '主に第一親をたどる直線の履歴を扱います。',
+  'sparse-checkout': '基本的なcone形式だけを扱います。',
+  worktree: '追加した作業ツリーは仮想のファイル状態で再現し、cdで切り替えます。',
+  submodule: '仮想のファイル状態で再現し、実際の取得は行いません。',
+  lfs: '.gitattributesの設定を練習する範囲で、ポインタへの変換や転送は行いません。',
+};
+const differenceLine = (command: string) => Object.hasOwn(realGitDifferences, command) ? `\n実Gitとの違い: ${realGitDifferences[command]}` : '';
 export const supportedCommands = [...Object.keys(options).filter(name => !name.includes(' ')), ...Object.keys(specialHelp)].sort();
 export function commandHelp(command?: string): string | null {
-  if (!command) return `このアプリの対応コマンド: ${supportedCommands.join('、')}\n詳しくは git help <command> または git <command> --help。\n模擬GitHub: gh pr create [--draft] / view / checks / ready [--undo] / edit --base <branch> / merge（--mergeのみ）/ close。simulate review approve|request-changes / simulate ci pass|fail。\nファイル操作: touch <file>、echo "内容" > <file>、rm <file>、ls。cd <仮想worktree>、clear。\n任意のシェル・実GitHub・実ネットワークは実行しません。`;
-  if (Object.hasOwn(specialHelp, command)) return specialHelp[command];
+  if (!command) return `このアプリの対応コマンド: ${supportedCommands.join('、')}\n詳しくは git help <command> または git <command> --help。\n模擬GitHub: gh pr create --title "…" --body "…" [--base <branch>] [--head <branch>] [--draft] / view / checks / ready [--undo] / edit --base <branch> / merge（--mergeのみ）/ close。番号を省くと#1を対象にします。simulate review approve|request-changes [--body "内容"] / simulate ci pass|fail。\n対話的rebaseのtodo: simulate rebase todo "pick c2;squash c3"（;で行を区切り、全体を引用符で囲む）。\nリビジョン: HEAD~n、HEAD^n、HEAD@{n}、コミットIDの先頭部分、ブランチ・タグ・remote参照の名前。\nファイル操作: touch <file>、echo "内容" > <file>、rm <file>、ls。cd <仮想worktree>、clear。\n任意のシェル・実GitHub・実ネットワークは実行しません。`;
+  if (Object.hasOwn(specialHelp, command)) return specialHelp[command] + differenceLine(command);
   if (!Object.hasOwn(options, command) || command.includes(' ')) return null;
   const spec = options[command];
-  return `git ${command} ${syntaxHelp[command] ?? '[対象]'}\n対応オプション: ${[...spec.flags, ...spec.values ?? [], ...spec.assignments ?? []].join('、') || 'なし'}\n実Gitの全構文には対応していません。引用符で空白を含む値を指定できます。パイプ・コマンド連結・追記は未対応です。`;
+  return `git ${command} ${syntaxHelp[command] ?? '[対象]'}\n対応オプション: ${[...spec.flags, ...spec.values ?? [], ...spec.assignments ?? []].join('、') || 'なし'}${differenceLine(command)}\n実Gitの全構文には対応していません。引用符で空白を含む値を指定できます。パイプ・コマンド連結・追記は未対応です。`;
 }
 
 /** The same option names used by validation, plus commands with dedicated validators. */

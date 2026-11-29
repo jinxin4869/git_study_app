@@ -9,7 +9,7 @@ import { isIgnored } from './gitignore';
 import { diffLines } from 'diff';
 import { mergeContent } from './merge-content';
 import { fileStates } from './file-states';
-import { tokenizeCommand, validateCommandOptions, commandHelp } from './command-input';
+import { tokenizeCommand, validateCommandOptions, commandHelp, commandSyntax } from './command-input';
 import { isUnmerged, hasUnmergedPaths, clearUnmergedPaths } from './conflicts';
 import { newCommitId, uniqueSimulationId } from './simulation-ids';
 
@@ -181,7 +181,7 @@ export class GitEngine {
     }
 
     if (parts[0] !== 'git') {
-      return { success: false, message: "Command must start with 'git', 'touch', or 'echo'" };
+      return { success: false, message: '対応していないコマンドです。git・gh・simulateのコマンドか、touch・echo・rm・ls・cd・clearを入力してください。一覧は help で確認できます。' };
     }
 
     const cmd = parts[1];
@@ -344,7 +344,7 @@ export class GitEngine {
       else if (['-u', '--include-untracked', '--index'].includes(arg)) flags.add(arg);
       else targets.push(arg);
     }
-    const usage = 'このアプリのstash: [push [-u] [-m "説明"]] / save [説明] / list / show|drop [stash@{番号}] / apply|pop [--index] [stash@{番号}]。未対応のパスや余分な引数は実行しません。';
+    const usage = `このアプリのstash: ${commandSyntax('stash')}。未対応のパスや余分な引数は実行しません。`;
     if (!['push', 'save', 'list', 'show', 'drop', 'apply', 'pop'].includes(action)) return { success: false, message: usage };
     if (action === 'push' || action === 'save') {
       if ((action === 'push' && targets.length) || flags.has('--index') || targets.some(arg => arg.startsWith('-'))) return { success: false, message: usage };
@@ -402,7 +402,7 @@ export class GitEngine {
 
   private remote(args: string[]): CommandResult {
     const [action, name, value] = args;
-    if ((action === '-v' && args.length !== 1) || (['add', 'set-url'].includes(action) && args.length !== 3) || (['remove', 'rm'].includes(action) && args.length !== 2)) return { success: false, message: '対応: git remote [-v] / add|set-url <名前> <URL> / remove <名前>。余分な引数は実行しません。' };
+    if ((action === '-v' && args.length !== 1) || (['add', 'set-url'].includes(action) && args.length !== 3) || (['remove', 'rm'].includes(action) && args.length !== 2)) return { success: false, message: `対応: git remote ${commandSyntax('remote')}。余分な引数は実行しません。` };
     if (!action || action === '-v') return { success: true, message: Object.entries(this.state.remotes).map(([name, url]) => `${name}\t${url} (fetch)\n${name}\t${url} (push)`).join('\n') };
     if (action === 'add') {
       if (!name || !value || this.state.remotes[name]) return { success: false, message: 'Specify a new remote name and URL.' };

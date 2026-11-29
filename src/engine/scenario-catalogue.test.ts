@@ -8,6 +8,14 @@ describe('Published exercise catalogue', () => {
     for (const scenario of scenarios) expect(scenario.solution?.length, scenario.id).toBeGreaterThan(0);
   });
 
+  it('keeps the lesson total on the home page and in the page metadata', () => {
+    for (const file of ['src/app/page.tsx', 'src/app/layout.tsx']) {
+      const totals = [...readFileSync(file, 'utf8').matchAll(/(\d+)の?演習/g)].map(match => Number(match[1]));
+      expect(totals.length, file).toBeGreaterThan(0);
+      for (const total of totals) expect(total, file).toBe(scenarios.length);
+    }
+  });
+
   it('keeps every README course count consistent with selectable lessons', () => {
     const readme = readFileSync('README.md', 'utf8');
     expect(readme).toContain(`現在は${scenarios.length}演習`);
