@@ -1,6 +1,7 @@
 import { CommandResult, GitState } from '@/types/git';
-import { dictionary, cloneGitData } from './git-state';
-import { mergeContent } from './merge-content';
+import { cloneGitData } from './git-state';
+import { mergeTrees } from './merge-content';
+import { mergeBase } from './revisions';
 import { newCommitId } from './simulation-ids';
 
 // These commands change only the exercise's in-memory mock GitHub repository.
@@ -93,34 +94,11 @@ export function githubCommand(state: GitState, args: string[], simulated: boolea
   if (github.requireReview && (pr.review?.commitId !== latest || pr.review.result !== 'approved')) return fail('最新コミットへの承認が必要です。');
   if (github.requireCI && (pr.checks?.commitId !== latest || pr.checks.status !== 'success')) return fail('最新コミットのCI成功が必要です。');
   // Find a common ancestor and merge file snapshots; do not drop target changes.
-  const ancestors = new Set<string>();
-  const collect = (id: string) => {
-    if (ancestors.has(id)) return;
-    ancestors.add(id);
-    server.commits[id]?.parents.forEach(collect);
-  };
   const baseId = server.branches[pr.base];
-  collect(baseId);
-  const queue = [latest];
-  const visited = new Set<string>();
-  let common: string | undefined;
-  while (queue.length) {
-    const id = queue.shift()!;
-    if (ancestors.has(id)) { common = id; break; }
-    if (visited.has(id)) continue;
-    visited.add(id);
-    queue.push(...(server.commits[id]?.parents ?? []));
-  }
+  const common = mergeBase(server.commits, baseId, latest);
   if (!common) return fail('共通の祖先がありません。');
-  const original = server.commits[common].tree;
-  const ours = server.commits[baseId].tree;
-  const theirs = server.commits[latest].tree;
-  const tree = dictionary<string>();
-  for (const path of new Set([...Object.keys(original), ...Object.keys(ours), ...Object.keys(theirs)])) {
-    const merged = mergeContent(original[path], ours[path], theirs[path]);
-    if (merged.conflict) return fail('競合があります。ローカルでbaseを統合・解消してpushしてください。');
-    if (merged.content !== undefined) tree[path] = merged.content;
-  }
+  const { tree, conflictedPaths } = mergeTrees(server.commits[common].tree, server.commits[baseId].tree, server.commits[latest].tree);
+  if (conflictedPaths.length) return fail('競合があります。ローカルでbaseを統合・解消してpushしてください。');
   const id = newCommitId(state, 'pr-');
   server.commits[id] = { id, message: `Merge PR #${number}: ${pr.title}`, parents: [baseId, latest], timestamp: Date.now(), author: 'Mock GitHub', changes: [], tree };
   server.branches[pr.base] = id;

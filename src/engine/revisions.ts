@@ -45,3 +45,25 @@ export function copyHistory(source: GitState['commits'], destination: GitState['
     pending.push(...commit.parents);
   }
 }
+
+/** Nearest common ancestor: the first commit reached breadth-first from `b` that is also an ancestor of `a`. */
+export function mergeBase(commits: GitState['commits'], a: string, b: string): string | null {
+  const ancestors = new Set<string>();
+  const pending = [a];
+  while (pending.length) {
+    const id = pending.shift()!;
+    if (ancestors.has(id)) continue;
+    ancestors.add(id);
+    if (commits[id]) pending.push(...commits[id].parents);
+  }
+  const queue = [b];
+  const visited = new Set<string>();
+  while (queue.length) {
+    const id = queue.shift()!;
+    if (visited.has(id)) continue;
+    visited.add(id);
+    if (ancestors.has(id)) return id;
+    if (commits[id]) queue.push(...commits[id].parents);
+  }
+  return null;
+}

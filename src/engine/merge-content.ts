@@ -1,4 +1,5 @@
 import { diffArrays } from 'diff';
+import { dictionary } from './git-state';
 
 interface Edit { start: number; end: number; lines: string[] }
 function edits(base: string[], next: string[]): Edit[] {
@@ -48,4 +49,19 @@ export function mergeContent(base: string | undefined, ours: string | undefined,
   }
   merged.push(...original.slice(cursor));
   return { content: merged.join('\n'), conflict: false };
+}
+
+/**
+ * Three-way merge of whole trees, path by path in base → ours → theirs order. Conflicting paths keep the
+ * marker content from mergeContent, so callers decide whether to stop or to record them as unmerged.
+ */
+export function mergeTrees(base: Record<string, string>, ours: Record<string, string>, theirs: Record<string, string>, label?: string): { tree: Record<string, string>; conflictedPaths: string[] } {
+  const tree = dictionary<string>();
+  const conflictedPaths: string[] = [];
+  for (const path of new Set([...Object.keys(base), ...Object.keys(ours), ...Object.keys(theirs)])) {
+    const merged = mergeContent(base[path], ours[path], theirs[path], label);
+    if (merged.content !== undefined) tree[path] = merged.content;
+    if (merged.conflict) conflictedPaths.push(path);
+  }
+  return { tree, conflictedPaths };
 }
