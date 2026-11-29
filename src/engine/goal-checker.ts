@@ -171,22 +171,6 @@ const matchesGoal = (currentState: GitState, scenario: Scenario, lastCommand?: s
       const headCommit = currentState.commits[headId];
       return !!(headCommit && headCommit.tree[file] !== undefined);
   }
-  if (goal.type === 'file_missing') {
-      const name = goal.params?.name as string;
-      return name ? currentState.workingDirectory[name] === undefined : false;
-  }
-
-  if (scenario.goal.type === 'commit_count') {
-    let id = currentState.HEAD.type === 'branch' ? currentState.branches[currentState.HEAD.value] : currentState.HEAD.value;
-    let count = 0;
-    const visited = new Set<string>();
-    while (id && currentState.commits[id] && !visited.has(id)) {
-      visited.add(id);
-      count++;
-      id = currentState.commits[id].parents[0];
-    }
-    return count >= ((scenario.goal.params?.count as number) || 0);
-  }
   if (scenario.goal.type === 'branch_exists') {
     if (scenario.goal.params?.check_detached) {
       return currentState.detachedHead;
@@ -205,13 +189,6 @@ const matchesGoal = (currentState: GitState, scenario: Scenario, lastCommand?: s
      if (!headId) return false;
      const headCommit = currentState.commits[headId];
      return !!(headCommit && headCommit.parents.length > 1);
-  }
-  if (goal.type === 'clean_working_tree') {
-      return cleanTrackedFiles(currentState);
-  }
-  if (goal.type === 'stash_count') {
-      const count = goal.params?.count as number;
-      return count ? currentState.stash.length >= count : false;
   }
 
   return false;
@@ -265,11 +242,9 @@ export const assessGoal = (state: GitState, scenario: Scenario, lastCommand?: st
       repo_initialized: 'リポジトリの初期化を成功させる', file_exists: `作業ツリーに ${name} が存在する`,
       command_executed: `確認操作を成功させる: ${params.command ?? ''}（対応する引数を追加可能）`,
       file_staged: `${name} のindexとHEADに差がある`, file_modified: `${name} が存在し、HEADと内容が異なる`,
-      file_committed: `HEADのコミットに ${name} が存在する`, file_missing: `作業ツリーに ${name} が存在しない`,
-      commit_count: `HEADから第一親をたどるコミットが ${params.count ?? 0} 件以上ある`,
+      file_committed: `HEADのコミットに ${name} が存在する`,
       branch_exists: params.check_detached ? 'Detached HEADになっている' : `ブランチ ${name} が存在する${params.checkedOut ? '、かつそのブランチにいる' : ''}`,
       merge_complete: params.mergedCommit ? `ブランチ ${params.branch} が ${params.mergedCommit} を指す` : 'HEADが複数の親を持つマージコミットである',
-      clean_working_tree: fieldLabels.clean, stash_count: `stashが ${params.count ?? 0} 件以上ある`,
       conflict_present: '実際の統合操作で未解消の競合パスが発生している（文章中のマーカーだけでは達成しない）',
       conflict_resolved: `${name} が許容された解決内容と一致し、すべてのファイルに競合マーカーがない`,
       state_matches: '', github_state: ''
