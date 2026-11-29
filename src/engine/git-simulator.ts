@@ -13,6 +13,7 @@ import { inspectCommand, READ_ONLY_COMMANDS } from './inspect-commands';
 import { answersAt, fetchRefs, remoteCommand } from './remote-commands';
 import { stashCommand } from './stash-commands';
 import { isUnmerged, hasUnmergedPaths, clearUnmergedPaths } from './conflicts';
+import { recordResolutions, reuseResolutions } from './rerere';
 import { newCommitId } from './simulation-ids';
 
 export interface ConflictResolutionSession {
@@ -423,7 +424,8 @@ export class GitEngine {
       this.state.pendingMerge = beforeMerge;
       this.state.unmergedPaths = conflictedPaths;
       this.state.index = newIndex; // コンフリクトしていないファイルをステージ
-      return { success: false, message: 'Automatic merge failed; fix conflicts and then commit the result.', newState: this.state };
+      const rerere = reuseResolutions(this.state);
+      return { success: false, message: [...rerere, 'Automatic merge failed; fix conflicts and then commit the result.'].join('\n'), newState: this.state };
     } else {
       // コンフリクトがなければ自動コミット
       this.state.index = newIndex;
@@ -487,10 +489,11 @@ export class GitEngine {
         ? { path, status: 'deleted' }
         : { path, status: content === head[path] ? 'unmodified' : 'staged', content };
     }
+    const recorded = recordResolutions(this.state, visiblePaths);
     // Like Git, staging records the user's choice, even when marker text remains.
     // Lesson content requirements decide whether that choice is a correct resolution.
     clearUnmergedPaths(this.state, new Set(visiblePaths));
-    return { success: true, message: '', newState: this.state };
+    return { success: true, message: recorded.join('\n'), newState: this.state };
   }
 
   private commit(args: string[]): CommandResult {
@@ -1046,7 +1049,8 @@ export class GitEngine {
       }
       if (result.hasConflict) {
         operation.current = { id: source.id, message, amend };
-        return { success: false, message: `Conflict detected during ${operation.kind}. Resolve files, git add, then git ${operation.kind} --continue; or use --abort.`, newState: this.state };
+        const rerere = reuseResolutions(this.state);
+        return { success: false, message: [...rerere, `Conflict detected during ${operation.kind}. Resolve files, git add, then git ${operation.kind} --continue; or use --abort.`].join('\n'), newState: this.state };
       }
       if (!sameTree(ours.tree, result.tree)) {
         const committed = this.commit([...(amend ? ['--amend'] : []), '-m', message]);

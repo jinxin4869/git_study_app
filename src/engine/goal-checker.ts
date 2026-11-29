@@ -109,6 +109,7 @@ const matchesGoal = (currentState: GitState, scenario: Scenario, lastCommand?: s
     }
     if (expected.clean && !cleanTrackedFiles(currentState)) return false;
     if (expected.stashCount !== undefined && currentState.stash.length !== expected.stashCount) return false;
+    if (expected.rerereResolutions !== undefined && Object.keys(currentState.rerere?.resolutions ?? {}).length < Number(expected.rerereResolutions)) return false;
     const referenceMaps: Record<string, Record<string, string>> = {
       branches: currentState.branches, remoteBranches: currentState.remoteBranches,
       remotes: currentState.remotes, upstreams: currentState.upstreams ?? {}, config: currentState.config ?? {},
@@ -223,7 +224,7 @@ const fieldLabels: Record<string, string> = {
   worktrees: 'worktreeのブランチ（nullは削除）', worktreeWorking: 'worktreeの作業ファイル', submodules: 'submoduleの状態',
   head: 'HEADのコミット', branch: '現在のブランチ', message: '最新コミットのメッセージ', parents: '最新コミットの親と順序',
   historyMessages: 'HEADから第一親へ続くメッセージと順序', clean: 'HEAD・index・追跡ファイルに未保存の差がない（未追跡は対象外）',
-  stashCount: 'stashの件数', branches: 'ローカルブランチの参照', remoteBranches: 'リモート追跡参照', remotes: '接続先URL',
+  stashCount: 'stashの件数', rerereResolutions: 'rerereが記録した解決の数（下限）', branches: 'ローカルブランチの参照', remoteBranches: 'リモート追跡参照', remotes: '接続先URL',
   upstreams: 'upstreamの設定', config: 'Git設定', tags: 'タグの参照', serverBranches: '模擬サーバーのブランチ',
   remoteTree: '模擬サーバーのファイル内容', tagMessages: '注釈付きタグのメッセージ', tagBranches: 'タグとブランチの一致',
   serverTagBranches: '公開済みタグとローカルブランチの一致', branchTrees: '各ブランチのコミット内容', missingCommitted: 'コミットから除くファイル',

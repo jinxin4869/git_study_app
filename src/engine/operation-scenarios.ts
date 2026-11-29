@@ -1,4 +1,6 @@
 import { Commit, GitState, Scenario } from '@/types/git';
+import { mergeTrees } from './merge-content';
+import { preimage } from './rerere';
 
 const c1: Commit = { id: 'c1', message: 'Initial', parents: [], tree: { 'app.ts': 'base' }, changes: [], timestamp: 1, author: 'User' };
 const c2: Commit = { ...c1, id: 'c2', message: 'Main', parents: ['c1'], tree: { 'app.ts': 'main version' } };
@@ -38,5 +40,13 @@ export const operationScenarios: Scenario[] = [
   lesson('stash-drop', '不要な保存を削除', '最新のstashだけを削除してください。作業ファイルには適用しません。', { branches: { main: 'c1' }, workingDirectory: c1.tree, stash: [saved] },
     { stashCount: 0, working: c1.tree }, ['git stash drop stash@{0}'], [], '作業の退避'),
   lesson('stash-conflict', 'stash復元時の競合', 'mainが変更されてからstashを復元すると競合します。保存を残し、app.tsをCombinedに解消してstageしてください。', { stash: [saved] },
-    { stashCount: 1, working: { 'app.ts': 'Combined' }, index: { 'app.ts': 'Combined' }, head: 'c2', unmergedPaths: [] }, ['git stash pop', 'echo "Combined" > app.ts', 'git add app.ts'], ['git stash pop'], '作業の退避')
+    { stashCount: 1, working: { 'app.ts': 'Combined' }, index: { 'app.ts': 'Combined' }, head: 'c2', unmergedPaths: [] }, ['git stash pop', 'echo "Combined" > app.ts', 'git add app.ts'], ['git stash pop'], '作業の退避'),
+  lesson('operation-rerere-record', 'rerereで競合の解決を記録する', '同じ競合を何度も解決しないよう、rerereを有効にします。そのうえでfeatureをmainへマージし、app.tsをcombined versionに解消してstageし、マージを完了してください。', {},
+    { config: { 'rerere.enabled': 'true' }, rerereResolutions: 1, parents: ['c2', 'c3'], tree: { 'app.ts': 'combined version' }, clean: true },
+    ['git config rerere.enabled true', 'git merge feature', 'echo "combined version" > app.ts', 'git add app.ts', 'git commit -m "Merge feature"'], ['git merge feature'], 'コンフリクト'),
+  lesson('operation-rerere-reuse', 'rerereが記録した解決を再利用する', '以前、同じ競合をrerereで解決しています。featureをmainへマージすると、記録した解決がapp.tsに当たります。内容を確かめてからstageし、マージを完了してください。', {
+    config: { 'rerere.enabled': 'true' },
+    rerere: { resolutions: { [preimage(mergeTrees(c1.tree, c2.tree, c3.tree, 'feature').tree['app.ts'])]: 'combined version' }, pending: {} }
+  }, { parents: ['c2', 'c3'], tree: { 'app.ts': 'combined version' }, clean: true },
+    ['git merge feature', 'git diff --cached', 'git add app.ts', 'git commit -m "Merge feature"'], ['git merge feature'], 'コンフリクト')
 ];

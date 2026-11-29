@@ -48,6 +48,8 @@ export interface GitState {
     actions?: Record<string, 'pick' | 'reword' | 'edit' | 'squash' | 'fixup' | 'drop'>;
   };
   config?: Record<string, string>;
+  /** git rerere: resolutions by conflict preimage, and the preimage of each path still in conflict. */
+  rerere?: { resolutions: Record<string, string>; pending: Record<string, string> };
   upstreams?: Record<string, string>;
   tags?: Record<string, { commitId: string; message?: string }>;
   reflog?: { id: string; command: string }[];

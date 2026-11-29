@@ -110,6 +110,8 @@
   "stash-select",
   "stash-drop",
   "stash-conflict",
+  "operation-rerere-record",
+  "operation-rerere-reuse",
   "interactive-squash",
   "interactive-fixup",
   "interactive-reword",
