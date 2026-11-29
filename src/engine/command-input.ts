@@ -108,12 +108,12 @@ const realGitDifferences: Record<string, string> = {
   commit: '--fixup・--squash、エディタでのメッセージ入力には未対応です。',
   config: '--global・--localを区別せず、この模擬リポジトリの設定として保存します。コミットの作成者にはuser.nameを使います。',
   clone: '模擬環境に登録されたURLだけを受け付け、保存先のディレクトリは指定できません。',
-  log: '--graphは「* [親のID] ID メッセージ」の形式の一覧で、線のグラフは描きません。--grepは正規表現ではなく部分一致です。',
+  log: '--graphは各コミットの先頭に「* [親のID]」を付けるだけで、線のグラフは描きません。--grepは正規表現ではなく部分一致です。',
   merge: '--squash・マージ戦略の指定には未対応です。行単位の3-way mergeで、ファイル名の変更（rename）は検出しません。',
   rebase: '--onto・--autosquashには未対応です。対話的rebaseのtodoは、画面の編集欄か simulate rebase todo "pick c2;squash c3" で変更します。',
   'cherry-pick': 'マージコミットは選べません（-mには未対応）。',
   revert: 'マージコミットは選べません（-mには未対応）。',
-  push: 'GitHub演習でレビューやCIが必要な間は、mainへの直接のpushと削除を拒否します（保護ブランチの再現）。',
+  push: 'GitHub演習では、mainの削除を常に拒否し、レビューやCIが必要な間はmainへの直接のpushも拒否します（保護ブランチの再現）。',
   bisect: '主に第一親をたどる直線の履歴を扱います。',
   'sparse-checkout': '基本的なcone形式だけを扱います。',
   worktree: '追加した作業ツリーは仮想のファイル状態で再現し、cdで切り替えます。',
@@ -123,7 +123,7 @@ const realGitDifferences: Record<string, string> = {
 const differenceLine = (command: string) => Object.hasOwn(realGitDifferences, command) ? `\n実Gitとの違い: ${realGitDifferences[command]}` : '';
 export const supportedCommands = [...Object.keys(options).filter(name => !name.includes(' ')), ...Object.keys(specialHelp)].sort();
 export function commandHelp(command?: string): string | null {
-  if (!command) return `このアプリの対応コマンド: ${supportedCommands.join('、')}\n詳しくは git help <command> または git <command> --help。\n模擬GitHub: gh pr create [--draft] [--head <branch>] / view / checks / ready [--undo] / edit --base <branch> / merge（--mergeのみ）/ close。番号を省くと#1を対象にします。simulate review approve|request-changes [--body "内容"] / simulate ci pass|fail。\n対話的rebaseのtodo: simulate rebase todo "pick c2;squash c3"（;で行を区切り、全体を引用符で囲む）。\nリビジョン: HEAD~n、HEAD^n、HEAD@{n}、コミットIDの先頭部分、ブランチ・タグ・remote参照の名前。\nファイル操作: touch <file>、echo "内容" > <file>、rm <file>、ls。cd <仮想worktree>、clear。\n任意のシェル・実GitHub・実ネットワークは実行しません。`;
+  if (!command) return `このアプリの対応コマンド: ${supportedCommands.join('、')}\n詳しくは git help <command> または git <command> --help。\n模擬GitHub: gh pr create --title "…" --body "…" [--base <branch>] [--head <branch>] [--draft] / view / checks / ready [--undo] / edit --base <branch> / merge（--mergeのみ）/ close。番号を省くと#1を対象にします。simulate review approve|request-changes [--body "内容"] / simulate ci pass|fail。\n対話的rebaseのtodo: simulate rebase todo "pick c2;squash c3"（;で行を区切り、全体を引用符で囲む）。\nリビジョン: HEAD~n、HEAD^n、HEAD@{n}、コミットIDの先頭部分、ブランチ・タグ・remote参照の名前。\nファイル操作: touch <file>、echo "内容" > <file>、rm <file>、ls。cd <仮想worktree>、clear。\n任意のシェル・実GitHub・実ネットワークは実行しません。`;
   if (Object.hasOwn(specialHelp, command)) return specialHelp[command] + differenceLine(command);
   if (!Object.hasOwn(options, command) || command.includes(' ')) return null;
   const spec = options[command];
