@@ -36,7 +36,7 @@
 | 並行作業・特殊構成 | 10 | worktree、sparse-checkout、submodule、Git LFSの対象設定 |
 | 実務の総合演習 | 7 | 機能開発からPR、チームの競合、緊急修正、履歴整理、復旧、revert、リリース保守 |
 
-GitHub演習では、`gh pr create/view/checks/ready/edit/merge/close` に加え、アプリ専用の `simulate` コマンドで模擬レビュアーとCIを操作します。PR番号を省くと#1を対象にします。`gh pr merge`には`--merge`（マージコミット）・`--squash`（1つのコミットにまとめる）・`--rebase`（コミットを載せ直す）のどれかを指定します。squash・rebase mergeは新しいコミットを作るので、元のブランチは`git branch -D`で消します。rebase mergeは、競合するPRとマージコミットを含むPRを断ります。
+GitHub演習では、`gh pr create/view/checks/ready/edit/merge/close` に加え、アプリ専用の `simulate` コマンドで模擬レビュアーとCIを操作します。PR番号を省くと#1を対象にします。`gh pr merge`には`--merge`（マージコミット）・`--squash`（1つのコミットにまとめる）・`--rebase`（コミットを載せ直す）のどれかを指定します。squash・rebase mergeは新しいコミットを作るので、元のブランチのコミットは統合先の祖先になりません。`git branch -d`はupstreamがあればupstreamと、なければHEADと比べるので、upstreamのないブランチは`-D`で消します。rebase mergeは、競合するPRとマージコミットを含むPRを断ります。
 
 ```text
 gh pr create --title "Add login" --body "ログイン機能とテストを追加" --base main

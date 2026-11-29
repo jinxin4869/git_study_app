@@ -98,6 +98,7 @@ export function githubCommand(state: GitState, args: string[], simulated: boolea
   const baseId = server.branches[pr.base];
   const common = mergeBase(server.commits, baseId, latest);
   if (!common) return fail('共通の祖先がありません。');
+  if (common === latest) return fail('PRの変更は既に統合先に含まれています。マージは不要です。gh pr closeで閉じられます。');
   const { tree, conflictedPaths } = mergeTrees(server.commits[common].tree, server.commits[baseId].tree, server.commits[latest].tree);
   if (conflictedPaths.length) return fail('競合があります。ローカルでbaseを統合・解消してpushしてください。');
   const add = (message: string, parents: string[], commitTree: Record<string, string>, author = 'Mock GitHub') => {
@@ -135,7 +136,7 @@ export function githubCommand(state: GitState, args: string[], simulated: boolea
   pr.mergeMethod = method;
   const followUp = 'git fetchでローカルへ取得できます。';
   if (method === 'merge') return success(`模擬PR #${number} をマージしました。${followUp}`);
-  const rewritten = `元のブランチのコミットは${pr.base}の祖先にならないので、ローカルのブランチを消すときは git branch -D を使います。`;
+  const rewritten = `元のブランチのコミットは${pr.base}の祖先になりません。git branch -dはupstreamがあればupstreamと、なければHEADと比べるので、upstreamのないブランチは git branch -D で消します。`;
   return success(method === 'squash'
     ? `模擬PR #${number} をsquash mergeしました。変更を1つのコミット「${pr.title} (#${number})」にまとめて${pr.base}へ追加しました。${rewritten}${followUp}`
     : `模擬PR #${number} をrebase mergeしました。${replayed}個のコミットを新しいIDで${pr.base}へ載せ直しました。${rewritten}${followUp}`);

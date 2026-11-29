@@ -34,8 +34,9 @@ const matchesGoal = (currentState: GitState, scenario: Scenario, lastCommand?: s
       for (let id = server?.branches[pr.base]; id && server.commits[id] && messages.length < want.length; id = server.commits[id].parents[0]) messages.push(server.commits[id].message);
       if (JSON.stringify(messages) !== JSON.stringify(want)) return false;
     }
-    if (expected.localBranchAbsent && currentState.branches[expected.localBranchAbsent as string] !== undefined) return false;
-    if (expected.localSynced && (!server || currentState.branches[expected.localSynced as string] !== server.branches[expected.localSynced as string])) return false;
+    // Renaming the branch would keep the PR's commits under another name, so no local branch may point at them.
+    if (expected.localBranchAbsent && (currentState.branches[expected.localBranchAbsent as string] !== undefined || Object.values(currentState.branches).includes(pr.headCommit))) return false;
+    if (expected.localSynced && (!server?.branches[expected.localSynced as string] || currentState.branches[expected.localSynced as string] !== server.branches[expected.localSynced as string])) return false;
     return true;
   }
   if (goal.type === 'state_matches') {
