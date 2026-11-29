@@ -127,3 +127,19 @@ const codeOwners = exercise('github-codeowners', 'コードオーナーの承認
   github.pullRequests[1].checks = { commitId: 'c2', status: 'success' };
 }
 githubScenarios.push(resolveThread, codeOwners);
+
+// A failed CI run recorded on the PR: one fails because of the change, the other only by chance.
+const ciLog = exercise('github-ci-log', 'CIの失敗ログを読んで直す', 'PR #1のCIが失敗しています。gh pr checksでrun番号を確かめ、失敗したジョブのログを読んでください。ログが示すとおりapp.tsを直してpushし、修正後のコミットに承認とCI成功を揃えてマージします。', true,
+  { type: 'github_state', params: { status: 'merged', checks: 'success', tree: { 'app.ts': 'reject empty password' } } },
+  ['gh pr checks 1', 'gh run view 101 --log-failed', 'echo "reject empty password" > app.ts', 'git add app.ts', 'git commit -m "Reject an empty password"', 'git push origin feature/login', 'simulate review approve 1', 'simulate ci pass 1', 'gh pr merge 1 --merge']);
+{
+  const state = ciLog.initialState!;
+  const change = { ...c2, message: 'Add login', tree: { 'app.ts': 'accept any password' } };
+  state.commits.c2 = change; state.mockServers.origin.commits.c2 = change; state.workingDirectory = { ...change.tree };
+  state.github!.pullRequests[1].checks = { commitId: 'c2', status: 'failure', run: { id: 101, job: 'test', step: 'Run unit tests', log: 'FAIL  login.test.ts > rejects an empty password\n  Expected: "reject empty password"\n  Received: "accept any password"\n  at app.ts:1\nTests: 1 failed, 12 passed' } };
+}
+const ciRerun = twoCommitPR('github-ci-rerun', '一時的なCIの失敗を再実行する', '承認済みのPR #1のCIが失敗しています。ログを読み、変更と関係のない一時的な失敗なら、コードを変えずに失敗したジョブだけを再実行してください。成功したらマージします。', 
+  { type: 'github_state', params: { status: 'merged', checks: 'success', tree: { 'app.ts': 'version 2', 'login.test.ts': 'test login' } } },
+  ['gh pr checks 1', 'gh run view 102 --log-failed', 'gh run rerun 102 --failed', 'gh pr merge 1 --merge'], false);
+ciRerun.initialState!.github!.pullRequests[1].checks = { commitId: 'c3', status: 'failure', run: { id: 102, job: 'e2e', step: 'Run browser tests', log: 'Error: connect ECONNRESET 127.0.0.1:3000 while downloading the browser\n  at installBrowser (setup.js:42)\nNo test ran: the job stopped while preparing the browser.', flaky: true } };
+githubScenarios.push(ciLog, ciRerun);

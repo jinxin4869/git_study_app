@@ -126,7 +126,7 @@ describe('real Git comparison for reviewed input paths', () => {
 });
 
 describe('help stays in step with the lessons and the engine', () => {
-  it('documents every subcommand, gh pr action and simulate form that a reference solution uses', () => {
+  it('documents every subcommand, gh pr and gh run action and simulate form that a reference solution uses', () => {
     const subcommandStyle = ['remote', 'stash', 'worktree', 'bisect', 'sparse-checkout', 'submodule', 'lfs'];
     // Only the mock GitHub line counts: `merge` also appears in the list of git commands.
     const githubLine = commandHelp()!.split('\n').find(line => line.startsWith('模擬GitHub:'))!;
@@ -138,7 +138,7 @@ describe('help stays in step with the lessons and the engine', () => {
         const sub = words[2].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         expect(commandHelp(words[1]), `${scenario.id}: ${step}`).toMatch(new RegExp(`(^|[\\s/|\\[])${sub}([\\s/|\\]]|$)`));
       }
-      if (words[0] === 'gh') expect(githubLine, `${scenario.id}: ${step}`).toMatch(new RegExp(`(gh pr |/ )${words[2]}\\b`));
+      if (words[0] === 'gh') expect(githubLine, `${scenario.id}: ${step}`).toMatch(new RegExp(`(gh ${words[1]} |/ )${words[2]}\\b`));
       if (words[0] === 'simulate') expect(`${githubLine}\n${todoLine}`, `${scenario.id}: ${step}`).toContain(`simulate ${words[1]}`);
     }
   });

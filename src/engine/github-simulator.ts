@@ -53,6 +53,25 @@ function changedPaths(server: Server, baseId: string, headId: string): string[] 
   return [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(path => before[path] !== after[path]).sort();
 }
 
+/** gh run view <id> --log-failed and gh run rerun <id> --failed, for the failed run recorded on a PR's checks. */
+function runCommand(state: GitState, args: string[]): CommandResult {
+  const [action, ...rest] = args;
+  const flag = action === 'view' ? '--log-failed' : '--failed';
+  // The flag may come before or after the run number, as with gh.
+  const reference = rest.filter(arg => arg !== flag);
+  if (!['view', 'rerun'].includes(action) || rest.length !== 2 || reference.length !== 1 || !/^[1-9]\d*$/.test(reference[0])) return { success: false, message: '対応コマンド: gh run view <run番号> --log-failed / gh run rerun <run番号> --failed' };
+  const pr = Object.values(state.github!.pullRequests).find(item => item.checks?.run?.id === Number(reference[0]));
+  const run = pr?.checks?.run;
+  if (!pr || !run) return { success: false, message: '指定したrunがありません。gh pr checksでrun番号を確かめてください。' };
+  if (action === 'view') return { success: true, message: `${run.job} / ${run.step}\n${run.log}`, newState: state };
+  const latest = state.mockServers.origin?.branches[pr.head];
+  if (pr.checks!.commitId !== latest) return { success: false, message: `run ${run.id}は古いコミット${pr.checks!.commitId}のものです。最新のコミットのCIを確かめてください。` };
+  if (pr.status !== 'open') return { success: false, message: 'PRは開いていません。' };
+  // A flaky failure passes on the same commit; a real one fails again with the same log.
+  if (run.flaky) pr.checks = { commitId: latest, status: 'success' };
+  return { success: true, message: run.flaky ? `run ${run.id}の失敗したジョブを再実行し、成功しました。` : `run ${run.id}の失敗したジョブを再実行しましたが、同じ箇所で失敗しました。ログを読んで原因を直してください。`, newState: state };
+}
+
 // These commands change only the exercise's in-memory mock GitHub repository.
 export function githubCommand(state: GitState, args: string[], simulated: boolean): CommandResult {
   const github = state.github;
@@ -60,7 +79,8 @@ export function githubCommand(state: GitState, args: string[], simulated: boolea
   const fail = (message: string): CommandResult => ({ success: false, message });
   if (!github || !server) return fail('GitHub模擬演習を選択してください。実際のGitHubには接続しません。');
   const success = (message: string): CommandResult => ({ success: true, message, newState: state });
-  if (!simulated && args[0] !== 'pr') return fail('対応コマンド: gh pr create/view/checks/ready/edit/merge/close');
+  if (!simulated && args[0] === 'run') return runCommand(state, args.slice(1));
+  if (!simulated && args[0] !== 'pr') return fail('対応コマンド: gh pr create/view/checks/ready/edit/merge/close / gh run view/rerun');
   const action = simulated ? args[0] : args[1];
   const values = new Map<string, string>();
   const targets: string[] = [];
@@ -118,6 +138,8 @@ export function githubCommand(state: GitState, args: string[], simulated: boolea
   if (simulated) {
     if (pr.status !== 'open') return fail('PRは開いていません。');
     if (action === 'ci' && ['pass', 'fail'].includes(args[1])) {
+      // A run already recorded for this commit is read and rerun with gh run, not overwritten.
+      if (pr.checks?.run && pr.checks.commitId === latest) return fail(`このコミットのCIはrun ${pr.checks.run.id}で実行済みです。gh run view ${pr.checks.run.id} --log-failedでログを読み、必要ならgh run rerun ${pr.checks.run.id} --failedで再実行してください。`);
       pr.checks = { commitId: latest, status: args[1] === 'pass' ? 'success' : 'failure' };
       return success(`模擬CI: ${pr.checks.status} (${latest})`);
     }
@@ -151,7 +173,10 @@ export function githubCommand(state: GitState, args: string[], simulated: boolea
   const groupLabel = (group: { owners: string[]; paths: string[] }) => `${group.paths.join('・')}: ${group.owners.join('か')}`;
   const threadLines = (pr.threads ?? []).map(thread => `  #${thread.id} ${thread.path}:${thread.line} 「${thread.body}」（${thread.resolved ? '解決済み' : '未解決'}）`);
   if (action === 'view') return success(`#${pr.number} ${pr.title}\n${pr.body}\n${pr.head} → ${pr.base}\n状態: ${pr.status}${pr.mergeMethod && pr.mergeMethod !== 'merge' ? `（${pr.mergeMethod}）` : ''}${pr.draft ? ' (Draft・下書き)' : ''}\nレビュー: ${pr.review?.commitId === latest ? pr.review.result : pr.review && github.keepStaleApprovals ? `${pr.review.result}（古いコミット${pr.review.commitId}へのレビュー）` : '承認待ち'}\nCI: ${pr.checks?.commitId === latest ? pr.checks.status : '実行待ち'}${threadLines.length ? `\nスレッド: 未解決${(pr.threads ?? []).filter(thread => !thread.resolved).length}件\n${threadLines.join('\n')}` : ''}${ownerGroups.length ? `\nコードオーナー:\n${ownerGroups.map(group => `  ${groupLabel(group)}（${group.owners.some(approvedBy) ? '承認済み' : '承認待ち'}）`).join('\n')}` : ''}\n保護ルール: ${rules.join('・') || 'なし'}`);
-  if (action === 'checks') return success(`CI: ${pr.checks?.commitId === latest ? pr.checks.status : 'pending'} (${latest})`);
+  if (action === 'checks') {
+    const run = pr.checks?.commitId === latest && pr.checks.status === 'failure' ? pr.checks.run : undefined;
+    return success(`CI: ${pr.checks?.commitId === latest ? pr.checks.status : 'pending'} (${latest})${run ? `\n  ${run.job} / ${run.step}: fail（run ${run.id}）\n  ログ: gh run view ${run.id} --log-failed` : ''}`);
+  }
   if (pr.status !== 'open') return fail('PRは開いていません。');
   if (action === 'edit') {
     const base = option('--base');
