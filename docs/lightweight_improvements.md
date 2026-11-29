@@ -1,6 +1,6 @@
-# 軽量改善の対応と残件（2026-10-26 JST更新）
+# 軽量改善の対応と残件（2026-11-29 JST更新）
 
-この更新をmainへ取り込んだ状態を対象に、PR#16〜#35の対応範囲を記録します。公開カタログは145演習です。以前の調査表より、このページと[ロードマップ冒頭の最新状況](remaining_work_roadmap.md)を優先します。全98候補を再評価した集計ではありません。
+この更新をmainへ取り込んだ状態を対象に、PR#16〜#35と#43〜#66の対応範囲を記録します。公開カタログは145演習です。以前の調査表より、このページと[ロードマップ冒頭の最新状況](remaining_work_roadmap.md)を優先します。全98候補を再評価した集計ではありません。
 
 ## ステータスの扱い
 
@@ -35,36 +35,45 @@
 | 2026-10-26 | [#33](https://github.com/jinxin4869/git_study_app/pull/33) | ヒントなし総合2課題、達成後の解答例。[対応範囲](independent_capstones.md) | L10 |
 | 2026-10-26 | [#34](https://github.com/jinxin4869/git_study_app/pull/34) | 49課題の難易度分類と未計測時間の明示。[対応範囲](lesson_difficulty.md) | L06 |
 | 2026-10-26 | [#35](https://github.com/jinxin4869/git_study_app/pull/35) | 模擬PRのbase変更・再確認・保存再開と1課題。[対応範囲](mock_pr_base_change.md) | G04 |
+| 2026-11-29 | [#43](https://github.com/jinxin4869/git_study_app/pull/43)・[#58](https://github.com/jinxin4869/git_study_app/pull/58) | E2EをPlaywright公式コンテナで実行、ライセンス検査を別ジョブに、`licenses:refresh`で3環境を再生成、mainのコミットごとにCIを完走 | T11/O04/D06 |
+| 2026-11-29 | [#47](https://github.com/jinxin4869/git_study_app/pull/47)・[#48](https://github.com/jinxin4869/git_study_app/pull/48)・[#49](https://github.com/jinxin4869/git_study_app/pull/49)・[#64](https://github.com/jinxin4869/git_study_app/pull/64) | Next.js 15.5.29（脆弱性の修正版）、diff 9、framer-motion 14、互換範囲の更新。参照されない本文の削除と公開する一覧表の整合 | O04/D06 |
+| 2026-11-29 | [#62](https://github.com/jinxin4869/git_study_app/pull/62) | 公開から7日経つまでDependabotがnpmの更新を提案しない | O04 |
+| 2026-11-29 | [#44](https://github.com/jinxin4869/git_study_app/pull/44) | helpと演習・エンジンの書き方の一致、実Gitとの違いの表示、READMEの食い違いの修正 | E01/D01 |
+| 2026-11-29 | [#45](https://github.com/jinxin4869/git_study_app/pull/45)・[#59](https://github.com/jinxin4869/git_study_app/pull/59)・[#60](https://github.com/jinxin4869/git_study_app/pull/60) | 達成済みの途中保存の再開で完了記録を書く、途中保存の上限・容量の案内、自由練習の途中保存だけの削除 | ―（不具合の修正） |
+| 2026-11-29 | [#46](https://github.com/jinxin4869/git_study_app/pull/46) | 前回の完了のヒント段階による復習の絞り込み、各ブラウザでの所要時間の記録 | L06 |
+| 2026-11-29 | [#57](https://github.com/jinxin4869/git_study_app/pull/57)・[#66](https://github.com/jinxin4869/git_study_app/pull/66) | 端末出力のブラウザ計測と判断、端末の行の一覧のメモ化。[結果](browser_performance_baseline.md) | O03/O01 |
+| 2026-11-29 | [#63](https://github.com/jinxin4869/git_study_app/pull/63)・[#65](https://github.com/jinxin4869/git_study_app/pull/65) | 使われていないコードの削除、状態を読むだけのコマンドの切り出し | E08 |
 
 ## 一部完了の項目と残件
 
 | ID / ステータス | 完了した範囲 | 残る範囲 |
 | --- | --- | --- |
-| L06 / 一部完了 | 難易度・完了/未完了等の探索、49課題の再分類、所要時間の目安 | 所要時間の実測。難易度再分類は完了、時間の目安は未計測 |
+| L06 / 一部完了 | 難易度・完了/未完了等の探索、49課題の再分類、所要時間の目安、各ブラウザでの自分の所要時間と復習の絞り込み（[#46](https://github.com/jinxin4869/git_study_app/pull/46)） | 利用者全体の所要時間の集計による目安の見直し（外部へ送らないため未実施） |
 | G04 / 一部完了 | Draftと準備完了・マージ拒否、base変更・再確認 | レビュースレッド、CODEOWNERS、保護ルール等 |
 | G08 / 一部完了 | cherry-pick -xの移植元記録 | 範囲移植・range-diff等 |
 | E05 / 一部完了 | ID衝突防止 | 時刻/ID生成器の注入・同時刻の順序検証等 |
 | E06/T09 / 一部完了 | 計測、基本/高度な操作列、保存境界、全公開教材の整合性検査 | 未検証分岐を評価し、具体的な不具合・新操作に応じて追加。今回追加済みのworktree/bisect/sparse/部分stage/todo検証を未着手には戻さない |
-| O01/O02 / 一部完了 | Node上の合成履歴の計測基盤 | ブラウザ描画・長時間利用・端末差の実測と、結果に基づく最適化判断 |
+| O01/O02 / 一部完了 | Node上の合成履歴の計測基盤、ブラウザでの端末出力の計測（[#57](https://github.com/jinxin4869/git_study_app/pull/57)） | グラフの描画のブラウザ計測、実機・長時間の利用 |
 | D06 / 一部完了 | 名義確認、資産/依存の棚卸しと出典・本文・hash記録 | 9種の固定版の独立したライセンス本文を未確保。native binaryを再配布する場合の条件確認。全配布形態の許諾確認完了ではない |
+| E08 / 一部完了 | 使われていないコードの削除（[#63](https://github.com/jinxin4869/git_study_app/pull/63)）、状態を読むだけのコマンドの切り出し（[#65](https://github.com/jinxin4869/git_study_app/pull/65)） | remote・stashの切り出し、mergeの共通処理、`execute`の状態コピーの削減。前後の動作と性能を確かめて1つずつ進める |
+| O03 / 一部完了 | ブラウザでの計測と判断（[#57](https://github.com/jinxin4869/git_study_app/pull/57)）、端末の行の一覧のメモ化（[#66](https://github.com/jinxin4869/git_study_app/pull/66)）、上限を超えたときの途中保存の案内（[#59](https://github.com/jinxin4869/git_study_app/pull/59)） | 途中保存と端末出力を上限で切るかの判断（[#56](https://github.com/jinxin4869/git_study_app/issues/56)）。10,000行を超える長さは未計測 |
 
 ## 未着手・保留／対象外の主な候補
 
 | ID / ステータス | 残る作業・理由 |
 | --- | --- |
-| G02/G03/G11/G12/G13 / 未着手 | PRのsquash/rebase merge、Fork/upstream、チーム運用、OS差、特定GUIの一連教材 |
-| G05/G06/G07/G10 / 未着手 | CIログ/再実行、認証失敗、autosquash/onto、rerere等の追加教材・操作 |
+| G02/G03/G11/G12/G13 / 未着手 | PRのsquash/rebase merge（[#42](https://github.com/jinxin4869/git_study_app/issues/42)）、Fork/upstream、チーム運用、OS差、特定GUIの一連教材 |
+| G05/G06/G07/G10 / 未着手 | CIログ/再実行、認証失敗、autosquash/onto（[#42](https://github.com/jinxin4869/git_study_app/issues/42)）、rerere等の追加教材・操作 |
 | E04 / 保留 | index表現の全面統一。E08/O03の前提にせず、具体的な不具合・保守上の必要性が見つかった部分を検討 |
-| E08 / 未着手（方針合意） | 調査した処理から責務を一つずつ整理し、既存interface・動作・保存互換と分割前後の性能を確認する。全面再編は前提にしない |
-| O03 / 未着手（方針合意） | O01/O02のブラウザ計測と連携して応答・描画・メモリ等を測定し、E08の対象選定と必要な性能対策へつなげる。ログ自動削除は決め打ちしない |
 | A02/A09等の実機確認 / 対象外 | 実機IME・Safari・読み上げ等は利用者の指示で今回対象外。手順のみあり、検証済みではない |
 | P08/O08/O09等 / 保留 | アカウント・クラウド同期・外部計測・PWA等は利用目的が具体化した時に再検討 |
+| 判断待ち（Issue） | Next.js 16への移行（[#51](https://github.com/jinxin4869/git_study_app/issues/51)）、ESLint 10（[#52](https://github.com/jinxin4869/git_study_app/issues/52)）、削除済みの演習の記録がある場合の書き出し（[#53](https://github.com/jinxin4869/git_study_app/issues/53)）、途中保存と端末出力を上限で切るか（[#56](https://github.com/jinxin4869/git_study_app/issues/56)） |
 
 上記は主な残件です。全候補と過去の対応根拠は[ロードマップ](remaining_work_roadmap.md)に保持します。
 
 ## E08・O03を組み合わせる進め方
 
-2026-10-26 JSTの相談で、保守性と長時間利用の性能の両方を進める方針を合意しました。[計測→小さな責務分割→必要な改善の順序と完了条件](maintainability_and_browser_performance.md)に記録しています。E04は保留を維持します。追加の計測・分割・改善は未着手であり、方針の記録を実装完了には含めません。
+2026-10-26 JSTの相談で、保守性と長時間利用の性能の両方を進める方針を合意しました。[計測→小さな責務分割→必要な改善の順序と完了条件](maintainability_and_browser_performance.md)に記録しています。E04は保留を維持します。2026-11-29に、計測（[結果](browser_performance_baseline.md)）・端末のメモ化・最初の分割を行いました。残りは上の「一部完了」の表で追跡します。
 
 ## 追加機能の使い方
 

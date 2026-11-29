@@ -1,8 +1,8 @@
 # 残作業と拡張候補の検討
 
-## 完了状況の更新（2026-10-26 JST）
+## 完了状況の更新（2026-11-29 JST）
 
-この更新をmainへ取り込んだ状態の対応範囲です。PR#16〜#35の完了日・関連PR・残件は[軽量改善の対応と残件](lightweight_improvements.md)で追跡します。完了した項目は削除せず記録を残し、通常の残作業一覧から外します。完了日はマージ日のJSTです。
+この更新をmainへ取り込んだ状態の対応範囲です。PR#16〜#35と#43〜#66の完了日・関連PR・残件は[軽量改善の対応と残件](lightweight_improvements.md)で追跡します。完了した項目は削除せず記録を残し、通常の残作業一覧から外します。完了日はマージ日のJSTです。
 
 | 対象 | ステータス | 完了した範囲・関連PR | 完了日・最新反映日（JST） |
 | --- | --- | --- | --- |
@@ -15,22 +15,25 @@
 | L08 | 完了（3課題の範囲） | 古いindex・誤った作業先・旧版へのPR承認/CIを診断して直す。[#31](https://github.com/jinxin4869/git_study_app/pull/31)、[課題と完了条件](mistake_recovery_lessons.md) | 2026-10-26 |
 | G09 | 完了（比較教材・既存救出・dry-runの範囲） | 記録済みコミットと未記録編集、削除候補とバックアップの比較・3問。[#32](https://github.com/jinxin4869/git_study_app/pull/32)、[復旧の限界](recovery_boundaries.md)。実削除や永久復旧の保証は範囲外 | 2026-10-26 |
 | L10 | 完了（2課題の範囲） | 公開対象の選別、共有履歴と未公開作業の保護をヒントなしで判断。[#33](https://github.com/jinxin4869/git_study_app/pull/33)、[総合課題](independent_capstones.md) | 2026-10-26 |
-| L06 | 一部完了 | 探索と49課題の難易度再分類は完了。[#16](https://github.com/jinxin4869/git_study_app/pull/16)・[#34](https://github.com/jinxin4869/git_study_app/pull/34)。[未計測の目安](lesson_difficulty.md)と所要時間の実測を区別し、実測は未実施 | 2026-10-26 |
+| L06 | 一部完了 | 探索と49課題の難易度再分類は完了。[#16](https://github.com/jinxin4869/git_study_app/pull/16)・[#34](https://github.com/jinxin4869/git_study_app/pull/34)。各ブラウザでの自分の所要時間と、前回の完了で開いたヒントの段階の記録・復習の絞り込みは[#46](https://github.com/jinxin4869/git_study_app/pull/46)。[未計測の目安](lesson_difficulty.md)の見直しに使う利用者全体の集計は、外部へ送らないため未実施 | 2026-11-29 |
 | G04 | 一部完了 | Draft・base変更・再確認と保存再開は完了。[#25](https://github.com/jinxin4869/git_study_app/pull/25)・[#35](https://github.com/jinxin4869/git_study_app/pull/35)。[対応範囲](mock_pr_base_change.md)。スレッド・CODEOWNERS・保護ルール等は残る | 2026-10-26 |
 | G08 | 一部完了 | cherry-pick -xは[#24](https://github.com/jinxin4869/git_study_app/pull/24)。範囲移植・range-diff等は残る | 2026-10-26 |
 | E05 | 一部完了 | ID衝突防止は[#28](https://github.com/jinxin4869/git_study_app/pull/28)。時刻/ID生成器全体の注入等は残る | 2026-10-26 |
 | E06/T09 | 一部完了 | 計測・基本/高度な固定seed列・全公開教材・保存境界は[#21](https://github.com/jinxin4869/git_study_app/pull/21)・[#22](https://github.com/jinxin4869/git_study_app/pull/22)。未検証経路は必要性を評価して追加 | 2026-10-26 |
-| O01/O02 | 一部完了 | Node上の合成履歴計測は[#23](https://github.com/jinxin4869/git_study_app/pull/23)。ブラウザ描画・長時間・端末差の実測は残る | 2026-10-26 |
-| D06 | 一部完了 | 依存/フォント/画像の棚卸しは[#27](https://github.com/jinxin4869/git_study_app/pull/27)。9種の本文とnative再配布時の条件は未確認 | 2026-10-26 |
-| E08 | 未着手（方針合意） | 調査した処理から小さく責務分割し、既存動作と分割前後の性能を確認。[共通方針](maintainability_and_browser_performance.md) | 2026-10-26 |
-| O03 | 未着手（方針合意） | ブラウザの応答・描画・メモリ等を測り、必要な対策を選ぶ。O01/O02とも連携。[共通方針](maintainability_and_browser_performance.md) | 2026-10-26 |
+| O01/O02 | 一部完了 | Node上の合成履歴計測は[#23](https://github.com/jinxin4869/git_study_app/pull/23)。ブラウザでの端末出力の計測は[#57](https://github.com/jinxin4869/git_study_app/pull/57)（[結果](browser_performance_baseline.md)）。グラフの描画のブラウザ計測、実機・長時間の利用は残る | 2026-11-29 |
+| D06 | 一部完了 | 依存/フォント/画像の棚卸しは[#27](https://github.com/jinxin4869/git_study_app/pull/27)。3環境の一覧・目録・公開する一覧表の再生成と、参照されない本文の削除は[#43](https://github.com/jinxin4869/git_study_app/pull/43)・[#48](https://github.com/jinxin4869/git_study_app/pull/48)。9種の本文とnative再配布時の条件は未確認 | 2026-11-29 |
+| E08 | 一部完了 | 使われていないコードの削除は[#63](https://github.com/jinxin4869/git_study_app/pull/63)、状態を読むだけのコマンドの切り出し（`inspect-commands.ts`）は[#65](https://github.com/jinxin4869/git_study_app/pull/65)。remote・stash・mergeの共通処理・`execute`の状態コピーは残る。[共通方針](maintainability_and_browser_performance.md) | 2026-11-29 |
+| O03 | 一部完了 | ブラウザでの計測と、最適化を見送る判断は[#57](https://github.com/jinxin4869/git_study_app/pull/57)。端末の行の一覧のメモ化は[#66](https://github.com/jinxin4869/git_study_app/pull/66)。途中保存の上限を超えたときの案内は[#59](https://github.com/jinxin4869/git_study_app/pull/59)。上限で切るかは[#56](https://github.com/jinxin4869/git_study_app/issues/56)で決める | 2026-11-29 |
 | E04 | 保留 | index全面統一は前提にせず、調査で具体的な必要性が見つかった部分を扱う。[扱いと互換性](maintainability_and_browser_performance.md) | 2026-10-26 |
+| T11/O04 | 完了（記載範囲） | E2EをPlaywright公式コンテナで実行し、ライセンス検査を別ジョブにする[#43](https://github.com/jinxin4869/git_study_app/pull/43)、mainのコミットごとにCIを完走させる[#58](https://github.com/jinxin4869/git_study_app/pull/58)、Dependabotの7日の待ち[#62](https://github.com/jinxin4869/git_study_app/pull/62)。依存はNext.js 15.5.29[#47](https://github.com/jinxin4869/git_study_app/pull/47)・diff 9[#48](https://github.com/jinxin4869/git_study_app/pull/48)・framer-motion 14[#49](https://github.com/jinxin4869/git_study_app/pull/49)・互換範囲[#64](https://github.com/jinxin4869/git_study_app/pull/64)。Next.js 16は[#51](https://github.com/jinxin4869/git_study_app/issues/51)、ESLint 10は[#52](https://github.com/jinxin4869/git_study_app/issues/52)で判断する | 2026-11-29 |
+| E01/D01 | 完了（今回の現行化範囲） | helpと演習・エンジンの書き方の一致、実Gitとの違いの表示、READMEの食い違いの修正[#44](https://github.com/jinxin4869/git_study_app/pull/44) | 2026-11-29 |
+| G02/G07 | 未着手（Issue化） | 模擬PRのsquash/rebase mergeと、fixup・autosquash・rebase --onto。[#42](https://github.com/jinxin4869/git_study_app/issues/42) | 2026-11-29 |
 
 今回更新していない過去の対応済み項目の分類は引き継ぎます。全98候補の再集計ではありません。**以前の「後回し38件」「未マージ」等を現在の残件数や状態として使わない**。残件は[一部完了・未着手・保留／対象外の一覧](lightweight_improvements.md)で確認してください。実機確認は利用者の指示で対象外です。
 
 ## E08・O03の実施方針（2026-10-26 JST）
 
-E08とO03は**両方を進める方針で合意、実装は未着手**。O01/O02のブラウザ計測とも連携し、①現在の性能を測る、②調査した処理から責務を一つずつ整理する、③負荷が確認できた箇所を改善する、の順で進める。[実施順・完了条件・影響範囲](maintainability_and_browser_performance.md)を参照。
+E08とO03は**両方を進める方針で合意**。2026-11-29に、O03の計測・判断・端末のメモ化と、E08の最初の分割（読み取り専用コマンド）を実施した（上表）。O01/O02のブラウザ計測とも連携し、①現在の性能を測る、②調査した処理から責務を一つずつ整理する、③負荷が確認できた箇所を改善する、の順で進める。[実施順・完了条件・影響範囲](maintainability_and_browser_performance.md)を参照。
 
 完了条件は「変更の影響を限定できる」「既存動作が保たれる」「測定条件に対して性能を説明できる」。分割前後を同じ条件で比較する。ログの保持上限・自動削除は、コピー・履歴検索・保存への影響を先に仕様化し、計測前に決め打ちしない。実機・画面確認は従来どおり対象外。
 
