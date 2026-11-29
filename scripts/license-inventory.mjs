@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { arch, platform } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -88,6 +88,25 @@ export function refreshCatalog(root) {
   return refreshed;
 }
 
+const TEXTS = 'public/licenses/dependency-texts';
+/** Every text a profile or the upstream evidence points at; anything else in TEXTS is a leftover from an older lockfile. */
+function referencedTexts(root) {
+  const directory = join(root, 'public/licenses/dependencies');
+  const files = new Set(readdirSync(directory).filter(name => name.endsWith('.json')).flatMap(name => Object.values(readJson(join(directory, name)).texts).map(text => text.file)));
+  const upstreamPath = join(root, 'public/licenses/upstream-evidence.json');
+  if (existsSync(upstreamPath)) for (const item of readJson(upstreamPath).packages) if (item.status === 'upstream-text-collected') files.add(item.file);
+  return files;
+}
+const recordedTexts = root => existsSync(join(root, TEXTS)) ? readdirSync(join(root, TEXTS)).map(name => `${TEXTS}/${name}`) : [];
+
+/** Delete texts no record references, so a dependency update does not keep serving the previous version's notices. */
+export function pruneTexts(root) {
+  const referenced = referencedTexts(root);
+  const removed = recordedTexts(root).filter(file => !referenced.has(file));
+  for (const file of removed) rmSync(join(root, file));
+  return removed;
+}
+
 export function check(root) {
   const lockBytes = readFileSync(join(root, 'package-lock.json'));
   const lock = JSON.parse(lockBytes.toString('utf8'));
@@ -125,12 +144,18 @@ export function check(root) {
   }
   const upstreamPath = join(root, 'public/licenses/upstream-evidence.json');
   if (existsSync(upstreamPath)) {
-    for (const item of readJson(upstreamPath).packages) {
-      if (!Object.entries(lock.packages).some(([location, value]) => location.split('node_modules/').at(-1) === item.name && value.version === item.version)) throw new Error(`Upstream evidence is stale: ${item.name}`);
+    const evidence = readJson(upstreamPath).packages;
+    // Report every stale entry at once: one Next.js update moves several @next/* packages together.
+    const stale = evidence.filter(item => !Object.entries(lock.packages).some(([location, value]) => location.split('node_modules/').at(-1) === item.name && value.version === item.version)).map(item => item.name);
+    if (stale.length) throw new Error(`Upstream evidence is stale: ${stale.join(', ')}`);
+    for (const item of evidence) {
       if (item.status !== 'upstream-text-collected') continue;
       if (!/^[0-9a-f]{40}$/.test(item.commit) || !item.sourceUrl.startsWith(`https://raw.githubusercontent.com/${item.repository}/${item.commit}/`) || item.file !== `public/licenses/dependency-texts/${item.sha256}.txt` || !/^[0-9a-f]{64}$/.test(item.sha256) || digest(readFileSync(join(root, item.file))) !== item.sha256) throw new Error('Upstream evidence changed');
     }
   }
+  const referenced = referencedTexts(root);
+  const unreferenced = recordedTexts(root).filter(file => !referenced.has(file));
+  if (unreferenced.length) throw new Error(`Unreferenced license text (run licenses:refresh or remove it): ${unreferenced.join(', ')}`);
   const fontsPath = join(root, 'public/licenses/font-binaries.json');
   if (existsSync(fontsPath)) {
     const fonts = readJson(fontsPath);
@@ -157,9 +182,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   try {
     const root = process.cwd();
     const args = process.argv.slice(2);
-    if (args.length > 1 || args.some(arg => !['--check', '--catalog'].includes(arg))) throw new Error('Usage: node scripts/license-inventory.mjs [--check|--catalog]');
+    if (args.length > 1 || args.some(arg => !['--check', '--catalog', '--prune'].includes(arg))) throw new Error('Usage: node scripts/license-inventory.mjs [--check|--catalog|--prune]');
     if (args[0] === '--check') console.log(`License inventory integrity checked: ${check(root)} profiles (not a permission/compliance verdict)`);
     else if (args[0] === '--catalog') console.log(JSON.stringify({ refreshed: refreshCatalog(root) }));
+    else if (args[0] === '--prune') console.log(JSON.stringify({ removed: pruneTexts(root) }));
     else {
       const data = generate(root);
       const counts = Object.fromEntries(['not-installed', 'metadata-only', 'notices-collected'].map(value => [value, data.packages.filter(item => item.evidence === value).length]));
