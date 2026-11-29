@@ -54,6 +54,10 @@ export interface GitState {
   github?: {
     requireReview: boolean;
     requireCI: boolean;
+    /** Protection rule "Require linear history": only squash and rebase merges are allowed. */
+    requireLinearHistory?: boolean;
+    /** Turns off "Dismiss stale approvals when new commits are pushed", so an approval of an older commit still counts. */
+    keepStaleApprovals?: boolean;
     pullRequests: Record<number, {
       number: number; title: string; body: string; base: string; head: string;
       headCommit: string; status: 'open' | 'merged' | 'closed';

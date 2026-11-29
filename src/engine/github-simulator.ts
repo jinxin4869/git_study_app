@@ -62,7 +62,7 @@ export function githubCommand(state: GitState, args: string[], simulated: boolea
     }
     return fail('模擬操作: simulate ci pass|fail [番号] / simulate review approve|request-changes [番号] --body "コメント"');
   }
-  if (action === 'view') return success(`#${pr.number} ${pr.title}\n${pr.body}\n${pr.head} → ${pr.base}\n状態: ${pr.status}${pr.mergeMethod && pr.mergeMethod !== 'merge' ? `（${pr.mergeMethod}）` : ''}${pr.draft ? ' (Draft・下書き)' : ''}\nレビュー: ${pr.review?.commitId === latest ? pr.review.result : '承認待ち'}\nCI: ${pr.checks?.commitId === latest ? pr.checks.status : '実行待ち'}`);
+  if (action === 'view') return success(`#${pr.number} ${pr.title}\n${pr.body}\n${pr.head} → ${pr.base}\n状態: ${pr.status}${pr.mergeMethod && pr.mergeMethod !== 'merge' ? `（${pr.mergeMethod}）` : ''}${pr.draft ? ' (Draft・下書き)' : ''}\nレビュー: ${pr.review?.commitId === latest ? pr.review.result : pr.review && github.keepStaleApprovals ? `${pr.review.result}（古いコミット${pr.review.commitId}へのレビュー）` : '承認待ち'}\nCI: ${pr.checks?.commitId === latest ? pr.checks.status : '実行待ち'}`);
   if (action === 'checks') return success(`CI: ${pr.checks?.commitId === latest ? pr.checks.status : 'pending'} (${latest})`);
   if (pr.status !== 'open') return fail('PRは開いていません。');
   if (action === 'edit') {
@@ -91,7 +91,9 @@ export function githubCommand(state: GitState, args: string[], simulated: boolea
   if (methods.length !== 1) return fail('gh pr merge [番号] に --merge・--squash・--rebase のどれか1つを指定してください。');
   const method = methods[0];
   if (pr.draft) return fail('Draft PRはマージできません。gh pr ready [番号]でレビュー準備完了にしてください。');
-  if (github.requireReview && (pr.review?.commitId !== latest || pr.review.result !== 'approved')) return fail('最新コミットへの承認が必要です。');
+  if (github.requireLinearHistory && method === 'merge') return fail('保護ルールで直線の履歴が必須です。マージコミットを作らない--squashか--rebaseでマージしてください。');
+  const approved = pr.review?.result === 'approved' && (pr.review.commitId === latest || !!github.keepStaleApprovals);
+  if (github.requireReview && !approved) return fail('最新コミットへの承認が必要です。');
   if (github.requireCI && (pr.checks?.commitId !== latest || pr.checks.status !== 'success')) return fail('最新コミットのCI成功が必要です。');
   // Find a common ancestor and merge file snapshots; do not drop target changes.
   const baseId = server.branches[pr.base];
