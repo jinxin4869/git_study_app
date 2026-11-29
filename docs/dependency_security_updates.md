@@ -180,3 +180,15 @@ Dependabotの[#37](https://github.com/jinxin4869/git_study_app/pull/37)と同じ
 ESLint 10（[#40](https://github.com/jinxin4869/git_study_app/pull/40)）は見送ります。eslint-plugin-react 7.37.5、eslint-plugin-jsx-a11y 6.10.2、eslint-plugin-import 2.32.0の最新版のpeerがESLint 9までのためです。
 
 3環境のライセンス一覧と直接依存の目録は`npm run licenses:refresh`で作り直しました。上流から本文を取得している`@next/*`とeslint-config-nextの8件は、v15.5.29とv16.4.3のタグのコミットへ証跡を更新しました。`license.md`の本文のハッシュは、以前の版と同じです。
+
+## diff 9.0.0（2026-11-28 JST）
+
+[#38](https://github.com/jinxin4869/git_study_app/pull/38)と同じく、diffを8.0.4から9.0.0へ上げました。このアプリは`diffLines`（コミットの差分）、`diffArrays`（行単位の3-way merge）、`createTwoFilesPatch`（画面の差分表示）を使っています。9.0の主な変更は、ES5対応の終了と、パッチの解析・出力（`parsePatch`・`formatPatch`）の修正です。
+
+画面の差分表示では、`--- a/<file>`・`+++ b/<file>`の末尾に付いていたタブが出なくなります。実Gitの`git diff`と同じ形です。行単位のmergeと実Gitの比較テストを含む単体テストに変化はありません。
+
+diff 9は型定義を同梱しているので、使われていなかった`@types/diff`を依存とライセンスの目録から外しました。あわせて、公開する一覧表（`public/licenses/README.md`）の直接依存の版が[#47](https://github.com/jinxin4869/git_study_app/pull/47)の更新前のままだったので、目録の更新で表もそろえ、`licenses:check`でずれを検出するようにしました。
+
+## framer-motion 14.7.1（2026-11-28 JST）
+
+[#39](https://github.com/jinxin4869/git_study_app/pull/39)と同じく、framer-motionを12.23.24から14.7.1へ上げました。このアプリが使うのは`motion`と`useReducedMotion`だけです（トップページ、学習画面、コミットグラフ）。13.0は任意依存の`@emotion/is-prop-valid`を外し、14.0は13.0〜13.4との互換のために残していた内部APIを外しました。どちらもこのアプリでは使っていません。React 19はpeerの範囲内です。

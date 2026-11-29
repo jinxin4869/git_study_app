@@ -61,7 +61,7 @@ Next.js内のdist/compiledのLICENSE/NOTICEも収集します。原文はcontent
 
 lockfileを変えると、3環境の一覧がすべて古くなります。依存を更新したら、macOS/ARMで`npm run licenses:refresh`を実行します。Dockerが必要です。このコマンドは次を行います。
 
-- 直接依存の版と本文を目録（`sources.json`）へ反映する
+- 直接依存の版と本文を目録（`sources.json`）へ反映し、公開する一覧表（`public/licenses/README.md`）の版もそろえる
 - macOS/ARM、Linux/ARM、Linux/x64の一覧を作り直す
 - どの一覧からも上流の証跡からも参照されなくなった本文を削除する
 - 最後に整合性を検査する

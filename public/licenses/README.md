@@ -12,15 +12,14 @@
 
 | Package | Version | License text |
 | --- | --- | --- |
-| @types/diff | 7.0.2 | [MIT](packages/types-diff.txt) |
 | canvas-confetti | 1.9.4 | [ISC](packages/canvas-confetti.txt) |
 | clsx | 2.1.1 | [MIT](packages/clsx.txt) |
-| diff | 8.0.4 | [BSD-3-Clause](packages/diff.txt) |
-| framer-motion | 12.23.24 | [MIT](packages/framer-motion.txt) |
-| lucide-react | 1.49.0 | [ISCと同梱の追加表記](packages/lucide-react.txt) |
-| next | 15.5.28 | [MIT](packages/next.txt) |
-| react | 19.3.0 | [MIT](packages/react.txt) |
-| react-dom | 19.3.0 | [MIT](packages/react-dom.txt) |
+| diff | 9.0.0 | [BSD-3-Clause](packages/diff.txt) |
+| framer-motion | 14.7.1 | [MIT](packages/framer-motion.txt) |
+| lucide-react | 1.64.0 | [ISCと同梱の追加表記](packages/lucide-react.txt) |
+| next | 15.5.29 | [MIT](packages/next.txt) |
+| react | 19.3.1 | [MIT](packages/react.txt) |
+| react-dom | 19.3.1 | [MIT](packages/react-dom.txt) |
 | tailwind-merge | 3.7.0 | [MIT](packages/tailwind-merge.txt) |
 
 lucide-reactの文書にはFeather由来部分のMIT表示も含まれるため、全体をそのまま保持しています。各パッケージ・フォントの条件はリンク先の原文で確認してください。

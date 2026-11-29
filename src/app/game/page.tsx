@@ -17,7 +17,7 @@ import { TerminalOutput, type TerminalLine } from '@/components/terminal-output'
 import { GitState, Scenario, CommandResult } from '@/types/git';
 import { scenarios } from '@/engine/scenarios';
 import { assessGoal } from '@/engine/goal-checker';
-import { ProgressStore, PROGRESS_PREFIX, SELECTION_KEY, completedFromSnapshot } from '@/learning/progress';
+import { ProgressStore, PROGRESS_PREFIX, SELECTION_KEY, completedFromSnapshot, detailsFromSnapshot, formatDuration, type CompletionDetails } from '@/learning/progress';
 import { lessonHints } from '@/learning/hints';
 import { operationGuidance } from '@/learning/operation-guidance';
 import { lessonNotes } from '@/learning/lesson-notes';
@@ -53,7 +53,7 @@ function LearningSession() {
       const store = new ProgressStore(window.localStorage, new Set(scenarios.map(item => item.id)), new Set(categories));
       return { store, snapshot: store.snapshot() };
     } catch {
-      return { store: null, snapshot: { lastId: null, category: 'all', search: '', completed: new Map<string, number>(), hints: new Map<string, number>(), unreadableCompletions: new Set<string>(), warnings: ['ブラウザの保存領域にアクセスできません。保存の許可を確認してください。この画面では学習を続けられます。'] } };
+      return { store: null, snapshot: { lastId: null, category: 'all', search: '', completed: new Map<string, number>(), details: new Map(), hints: new Map<string, number>(), unreadableCompletions: new Set<string>(), warnings: ['ブラウザの保存領域にアクセスできません。保存の許可を確認してください。この画面では学習を続けられます。'] } };
     }
   });
   const requestedLesson = new URLSearchParams(window.location.search).get('lesson');
@@ -87,6 +87,7 @@ function LearningSession() {
   const [isGoalMet, setIsGoalMet] = useState(false);
   const [completionReasons, setCompletionReasons] = useState<string[]>([]);
   const [completedIds, setCompletedIds] = useState<Set<string>>(() => new Set(saved.snapshot.completed.keys()));
+  const [completionDetails, setCompletionDetails] = useState(saved.snapshot.details);
   const [resolvingFile, setResolvingFile] = useState<ConflictResolutionSession | null>(null);
   const [editingFile,setEditingFile] = useState<WorkingFileDraft|null>(null);
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
@@ -96,7 +97,9 @@ function LearningSession() {
   const [notice, setNotice] = useState({ text: '', count: 0 });
   const [deleteScope, setDeleteScope] = useState<'all' | 'current' | null>(null);
   const storeRef = useRef<ProgressStore | null>(saved.store);
-  const pendingCompletions = useRef(new Map<string, number>());
+  const pendingCompletions = useRef(new Map<string, { completedAt: number; details: CompletionDetails }>());
+  // Opening a lesson starts its timer; a resumed checkpoint clears it because the earlier time is unknown.
+  const attemptStartedAt = useRef<number | null>(null);
   const pendingHints = useRef(new Map<string, number>());
   const commandRef = useRef<HTMLInputElement>(null);
   const saveAlertRef = useRef<HTMLParagraphElement>(null);
@@ -112,10 +115,24 @@ function LearningSession() {
   const [completionFilter, setCompletionFilter] = useState('all');
   const [hintUsage, setHintUsage] = useState(saved.snapshot.hints);
   const query = search.trim().toLocaleLowerCase();
+  // Older records lack a per-completion hint level, so they fall back to the highest stage ever opened.
+  const lastHintLevel = (id: string) => completionDetails.get(id)?.hintLevel ?? hintUsage.get(id) ?? 0;
+  const matchesCompletion = (id: string) => {
+    const done = completedIds.has(id);
+    if (completionFilter === 'unfinished') return !done;
+    if (completionFilter === 'completed') return done;
+    // The two hint filters split completed lessons by the same last-completion rule, so none falls between them.
+    if (completionFilter === 'hinted') return done && lastHintLevel(id) > 0;
+    return completionFilter === 'all' || (done && lastHintLevel(id) === 0);
+  };
+  const completionNote = (id: string) => {
+    const detail = completionDetails.get(id);
+    return `${detail?.durationMs === undefined ? '' : `・前回${formatDuration(detail.durationMs)}`}${detail?.hintLevel ? `・ヒント${detail.hintLevel}段階` : ''}`;
+  };
   const visibleScenarios = scenarios.filter(scenario =>
     (category === 'all' || scenarioCategory(scenario) === category) &&
     (difficulty === 'all' || scenario.difficulty === difficulty) &&
-    (completionFilter === 'all' || (completionFilter === 'unfinished' ? !completedIds.has(scenario.id) : completionFilter === 'completed' ? completedIds.has(scenario.id) : completedIds.has(scenario.id) && !(hintUsage.get(scenario.id) ?? 0))) &&
+    matchesCompletion(scenario.id) &&
     (!query || [scenario.title, scenario.description, ...scenario.hints].join(' ').toLocaleLowerCase().includes(query))
   );
   
@@ -124,6 +141,7 @@ function LearningSession() {
   const hints = currentScenario ? lessonHints(currentScenario) : [];
   const preparation = currentScenario ? preparationFor(currentScenario) : [];
   const nextLesson = currentScenario ? recommendedNext(currentScenario.id, completedIds) : null;
+  const currentDetail = currentScenario ? completionDetails.get(currentScenario.id) : undefined;
 
   // ゴール達成時に紙吹雪を飛ばす
   useEffect(() => {
@@ -142,6 +160,7 @@ function LearningSession() {
    * 状態をシナリオの初期状態にリセットします。
    */
   const loadScenario = useCallback((scenario: Scenario) => {
+    attemptStartedAt.current = performance.now();
     setTerminalSession(previous => previous + 1);
     setGraphSession(previous => previous + 1);
     setHintLevel(0);
@@ -187,12 +206,14 @@ function LearningSession() {
         setHintUsage(new Map([...snapshot.hints,...pendingHints.current]));
         const unsaved = [...pendingCompletions.current.keys()];
         setCompletedIds(previous => completedFromSnapshot(snapshot, previous, unsaved));
+        setCompletionDetails(previous => detailsFromSnapshot(snapshot, previous, pendingCompletions.current));
         if (snapshot.warnings.length) setSaveError(snapshot.warnings.join(' '));
       }
     };
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);
   }, []);
+  useEffect(() => { attemptStartedAt.current = performance.now(); }, []);
 
   const saveSelection = (id: string | null, nextCategory = category, nextSearch = search) => {
     const error = storeRef.current?.select({ lastId: id, category: nextCategory, search: nextSearch }) ?? (storeRef.current ? null : '演習選択を保存できません。保存を再試行してください。');
@@ -243,6 +264,7 @@ function LearningSession() {
   const resumeSession = (session: SavedSession) => {
     const scenario = scenarios.find(item => item.id === session.scenarioId);
     if (scenario) loadScenario(scenario); else resetFreePractice();
+    attemptStartedAt.current = null;
     engine.loadState(session.state); setState(engine.getState());
     setOutput(session.output); setHistory(session.history); setHintLevel(session.hintLevel);
     const attempt = session.lastAttempt ? {...session.lastAttempt,result:{...session.lastAttempt.result,...(session.lastAttempt.result.stateChanged ? {newState:session.state} : {})}} : null;
@@ -252,16 +274,19 @@ function LearningSession() {
     setCategory('all'); setSearch(''); setDifficulty('all'); setCompletionFilter('all');
     notify('途中状態を再開しました。');
     // Later commands skip recording once the goal shows as met, so a missing record must be written here.
-    if (scenario && result?.met && !completedIds.has(scenario.id)) recordCompletion(scenario, result);
+    if (scenario && result?.met && !completedIds.has(scenario.id)) recordCompletion(scenario, result, session.hintLevel);
   };
-  const recordCompletion = (scenario: Scenario, assessment: GoalAssessment) => {
+  const recordCompletion = (scenario: Scenario, assessment: GoalAssessment, usedHintLevel = hintLevel) => {
     setIsGoalMet(true);
     setCompletionReasons(assessment.conditions.map(item => item.label));
     setCompletedIds(previous => new Set(previous).add(scenario.id));
     const timestamp = Date.now();
-    const error = storeRef.current?.complete(scenario.id, timestamp) ?? (storeRef.current ? null : '保存領域を利用できません。保存を再試行してください。');
+    // Monotonic clock: a wall-clock change during the attempt must not produce a negative time.
+    const details: CompletionDetails = { hintLevel: usedHintLevel, ...(attemptStartedAt.current === null ? {} : { durationMs: Math.round(performance.now() - attemptStartedAt.current) }) };
+    setCompletionDetails(previous => new Map(previous).set(scenario.id, details));
+    const error = storeRef.current?.complete(scenario.id, timestamp, details) ?? (storeRef.current ? null : '保存領域を利用できません。保存を再試行してください。');
     if (error) {
-      pendingCompletions.current.set(scenario.id, timestamp);
+      pendingCompletions.current.set(scenario.id, { completedAt: timestamp, details });
       setSaveError(error);
     } else pendingCompletions.current.delete(scenario.id);
     notify(`${scenario.title} の達成条件を満たしました。${error ? '完了記録の保存は失敗しました。' : '完了記録を保存しました。'}`);
@@ -272,8 +297,8 @@ function LearningSession() {
       const errors: string[] = [];
       const selectionError = storeRef.current.select({ lastId: currentScenario?.id ?? null, category, search });
       if (selectionError) errors.push(selectionError);
-      for (const [id, timestamp] of pendingCompletions.current) {
-        const error = storeRef.current.complete(id, timestamp);
+      for (const [id, { completedAt, details }] of pendingCompletions.current) {
+        const error = storeRef.current.complete(id, completedAt, details);
         if (error) errors.push(error); else pendingCompletions.current.delete(id);
       }
       for (const [id, level] of pendingHints.current) {
@@ -284,6 +309,7 @@ function LearningSession() {
       setHintUsage(new Map([...snapshot.hints,...pendingHints.current]));
       const unsaved = [...pendingCompletions.current.keys()];
       setCompletedIds(previous => completedFromSnapshot(snapshot, previous, unsaved));
+      setCompletionDetails(previous => detailsFromSnapshot(snapshot, previous, pendingCompletions.current));
       errors.push(...snapshot.warnings);
       setSaveError([...new Set(errors)].join(' '));
       notify(errors.length ? '保存を再試行しましたが、未保存または確認できない記録があります。' : '保存を再試行しました。');
@@ -295,6 +321,7 @@ function LearningSession() {
       storeRef.current = store;
       const snapshot = store.snapshot();
       setCompletedIds(previous => completedFromSnapshot(snapshot, previous, pendingCompletions.current.keys()));
+      setCompletionDetails(previous => detailsFromSnapshot(snapshot, previous, pendingCompletions.current));
       const hints = new Map(snapshot.hints);
       for (const [id, level] of pendingHints.current) hints.set(id, Math.max(level, hints.get(id) ?? 0));
       setHintUsage(hints);
@@ -319,10 +346,11 @@ function LearningSession() {
       pendingHints.current.delete(id);
       setHintUsage(previous => { const next = new Map(previous); next.delete(id); return next; });
       setCompletedIds(previous => { const next = new Set(previous); next.delete(id); return next; });
+      setCompletionDetails(previous => { const next = new Map(previous); next.delete(id); return next; });
     } else {
       pendingCompletions.current.clear();
       pendingHints.current.clear();
-      setCompletedIds(new Set()); setHintUsage(new Map());
+      setCompletedIds(new Set()); setCompletionDetails(new Map()); setHintUsage(new Map());
       const url = new URL(window.location.href); url.searchParams.delete('lesson'); window.history.replaceState(null,'',url);
     }
     setSaveError('');
@@ -503,7 +531,7 @@ function LearningSession() {
           </div>
           <p className="text-xs text-gray-400">難易度は操作の判断量に基づく編集上の分類です。所要時間は未計測の目安です。</p>
           <label className="block text-sm">難易度<select aria-label="難易度" value={difficulty} onChange={event => setDifficulty(event.target.value)} className="block w-full min-h-11 bg-gray-950 border border-gray-700 rounded"><option value="all">すべて</option><option value="beginner">初級</option><option value="intermediate">中級</option><option value="advanced">上級</option></select></label>
-          <label className="block text-sm">完了状態<select aria-label="完了状態" value={completionFilter} onChange={event => setCompletionFilter(event.target.value)} className="block w-full min-h-11 bg-gray-950 border border-gray-700 rounded"><option value="all">すべて</option><option value="unfinished">未完了</option><option value="completed">完了済み・復習</option><option value="unaided">ヒント利用記録なしで完了</option></select></label>
+          <label className="block text-sm">完了状態<select aria-label="完了状態" value={completionFilter} onChange={event => setCompletionFilter(event.target.value)} className="block w-full min-h-11 bg-gray-950 border border-gray-700 rounded"><option value="all">すべて</option><option value="unfinished">未完了</option><option value="completed">完了済み・復習</option><option value="unaided">前回ヒントなしで完了</option><option value="hinted">前回ヒントを使って完了</option></select></label>
           <Link href="/" tabIndex={0} className="inline-block min-h-11 text-blue-200 underline">ホームへ戻る</Link>
           {currentScenario ? <a tabIndex={0} href={`?lesson=${encodeURIComponent(currentScenario.id)}`} className="block min-h-11 text-blue-200 underline">この演習の固定リンク</a> : null}
           <p aria-live="polite" className="text-xs text-gray-300">{visibleScenarios.length} / {scenarios.length} 演習 · {completedIds.size} 完了</p>
@@ -549,7 +577,7 @@ function LearningSession() {
             >
               <div className="font-bold mb-1">{scenario.title}</div>
               <p className="text-xs">{{beginner:'初級・目安3〜5分',intermediate:'中級・目安5〜10分',advanced:'上級・目安10〜20分'}[scenario.difficulty]}</p>
-              {completedIds.has(scenario.id) ? <span className="text-xs text-green-300">完了済み</span> : null}
+              {completedIds.has(scenario.id) ? <span className="text-xs text-green-300">完了済み{completionNote(scenario.id)}</span> : null}
               <div className="text-xs opacity-70 line-clamp-2">{scenario.description}</div>
             </button>
           ))}
@@ -624,6 +652,7 @@ function LearningSession() {
                 <ul className="space-y-1">{completionReasons.map((reason, index) => <li key={index} className="break-words">{reason}</li>)}</ul>
                 <p className="mt-2">達成した時点の記録です。その後の操作で現在の条件が変わることがあります。</p>
               </details>
+              <p className="text-gray-300">{currentDetail?.durationMs === undefined ? '所要時間の記録はありません（途中状態から再開した完了と、記録を始める前の完了には残りません）。' : `記録した所要時間: ${formatDuration(currentDetail.durationMs)}（演習を開いてから達成まで。このブラウザにだけ保存します）`}{currentDetail?.hintLevel ? ` ヒントを${currentDetail.hintLevel}段階まで開きました。完了状態の「前回ヒントを使って完了」から、ヒントなしで再挑戦できます。` : ''}</p>
               <p className="text-gray-300">実務での注意: {lessonNotes[currentScenario.id].caution}</p>
               {nextLesson ? <button tabIndex={0} onClick={() => chooseScenario(nextLesson)} className="min-h-11 px-3 text-left border border-blue-500/50 rounded text-blue-200">次のおすすめ: {nextLesson.title}</button> : <p className="text-green-300">すべての演習に完了記録があります。自由に選んで復習できます。</p>}
               <p className="text-gray-300">演習は一覧から自由に選べます。別の演習を選ぶと、現在のGitの途中状態は破棄されます。</p>
