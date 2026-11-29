@@ -115,7 +115,7 @@ const realGitDifferences: Record<string, string> = {
   config: '--global・--localを区別せず、この模擬リポジトリの設定として保存します。コミットの作成者にはuser.nameを使います。',
   clone: '模擬環境に登録されたURLだけを受け付け、保存先のディレクトリは指定できません。',
   log: '--graphは各コミットの先頭に「* [親のID]」を付けるだけで、線のグラフは描きません。--grepは正規表現ではなく部分一致です。',
-  merge: '--squash・マージ戦略の指定には未対応です。行単位の3-way mergeで、ファイル名の変更（rename）は検出しません。rerere（git config rerere.enabled true）は、競合したファイルをgit addしたときに解決を記録し（実Gitはコミットのとき）、同じ競合のmerge・rebase・cherry-pick・revertで当てます。git rerereのサブコマンドとrerere.autoUpdateには未対応です。',
+  merge: '--squash・マージ戦略の指定には未対応です。行単位の3-way mergeで、ファイル名の変更（rename）は検出しません。rerere（git config rerere.enabled true）は、競合を解消したコミット（--continueを含む）で解決を記録し、同じ競合のmerge・rebase・cherry-pick・revertで当てます。当てるのはファイル全体が同じ競合のときだけです（実Gitは競合した部分ごとに当てます）。git rerereのサブコマンドとrerere.autoUpdateには未対応です。',
   rebase: 'このアプリでは--autosquashを-iと一緒に使います（実Git 2.44以降は-iなしでも使えます）。fixup!・squash!の後の件名が一致するコミットへまとめます。--ontoは一つの古い土台に対応します。対話的rebaseのtodoは、画面の編集欄か simulate rebase todo "pick c2;squash c3" で変更します。',
   'cherry-pick': 'マージコミットは選べません（-mには未対応）。A..Bは、Bから第一親をたどり、Aから届くコミットに当たる手前までの範囲です。範囲は1つだけ指定でき、A...Bには未対応です。すでに含まれる変更は、実Gitのように止まらず飛ばします。',
   grep: '正規表現ではなく部分一致で探します。対象は作業ツリーの追跡ファイルだけです（--cachedや履歴の検索には未対応）。',

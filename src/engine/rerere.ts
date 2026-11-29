@@ -32,20 +32,22 @@ export function reuseResolutions(state: GitState): string[] {
   return messages;
 }
 
-/**
- * Staging a path of the conflict in progress, once its markers are gone, records how it was resolved.
- * Real Git records this when the result is committed; outside a merge or a replay nothing is recorded.
- */
-export function recordResolutions(state: GitState, paths: string[]): string[] {
-  const pending = state.rerere?.pending;
-  if (!pending || !(state.pendingMerge || state.operation)) return [];
+/** The commit that concludes a conflict records how each of its paths was resolved, as real Git does. */
+export function recordResolutions(state: GitState, tree: Record<string, string>): string[] {
+  const rerere = state.rerere;
+  if (!rerere) return [];
   const messages: string[] = [];
-  for (const path of paths) {
-    const content = state.workingDirectory[path];
-    if (!Object.hasOwn(pending, path) || content === undefined || content.includes('<<<<<<<')) continue;
-    state.rerere!.resolutions[pending[path]] = content;
-    delete pending[path];
+  for (const [path, key] of Object.entries(rerere.pending)) {
+    const content = tree[path];
+    if (content === undefined || content.includes('<<<<<<<')) continue;
+    rerere.resolutions[key] = content;
     messages.push(`Recorded resolution for '${path}'.`);
   }
+  rerere.pending = dictionary();
   return messages;
+}
+
+/** An abort or reset ends the conflict without a resolution; recorded resolutions stay. */
+export function forgetPending(state: GitState) {
+  if (state.rerere) state.rerere.pending = dictionary();
 }

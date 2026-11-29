@@ -21,7 +21,7 @@ export const lessonNotes: Record<string, LessonNote> = {
   'stash-select': note('最新ではなく、古いstash@{1}のdraftを選び、二件の保管を残します。', 'app.tsがdraftで、stashの件数が二件のままであることを確認します。', 'stashの番号は新しい保管や削除で変わります。適用前に対象を確認します。'),
   'stash-drop': note('不要な保管を削除し、作業ファイルへは適用しません。', 'stashが零件、app.tsがbaseのままであることを確認します。', 'dropした内容の復旧を保証しません。保管内容が不要かを先に確認します。'),
   'stash-conflict': note('main更新後の復元は競合します。保管を残し、必要な内容をCombinedへ解消してstageします。', 'app.tsの作業ツリーとindexがCombined、HEADがc2、stashが一件残ることを確認します。git statusでUnmerged pathsがなくなり、git diff --stagedで解消内容を確認できます。', '内容を編集するだけでは未解消パスは残ります。stageしても内容の正しさは保証されません。内容とindexを確認し、保管の削除は復元結果を読んでから行います。'),
-  'operation-rerere-record': note('rerereは、競合した内容（preimage）と、その解決（postimage）を組にして覚えます。同じ競合にまた出会うと、覚えた解決を当てます。', 'rerereが有効で、解決が1件記録され、マージコミットの親がc2とc3、app.tsがcombined versionであることを確認します。', '実Gitは、解決したファイルをコミットしたときに記録します。この模擬環境は、競合したファイルをgit addしたときに記録します。'),
+  'operation-rerere-record': note('rerereは、競合した内容（preimage）と、その解決（postimage）を組にして覚えます。同じ競合にまた出会うと、覚えた解決を当てます。', 'rerereが有効で、解決が1件記録され、マージコミットの親がc2とc3、app.tsがcombined versionであることを確認します。', '解決を記録するのは、解決した内容をコミットしたとき（rebaseやcherry-pickでは--continueのとき）です。git addの段階で内容を直しても、コミットした内容が記録されます。'),
   'operation-rerere-reuse': note('rerereが当てた解決は、そのまま正しいとは限りません。内容を確かめてからstageします。', 'マージコミットの親がc2とc3で、app.tsが記録した解決のcombined versionであることを確認します。', '実Gitも、rerere.autoUpdateを有効にしない限り、再利用した解決をstageしません。長く続くブランチを何度もrebaseする場面で役立ちます。'),
   'interactive-squash': note('Docsの変更とメッセージをFeatureへまとめ、一つの記録として残します。', '二つの内容を保ち、親c1とFeature・Docs両方のメッセージを確認します。', 'todoは画面またはsimulateで編集します。実Gitはエディタを使い、まとめるメッセージも編集できます。'),
   'interactive-fixup': note('Docsの内容をFeatureにまとめ、メッセージはFeatureだけを残します。', '両ファイルの内容と、親c1、メッセージFeatureを確認します。', 'squashとfixupは残すメッセージが違います。共有済み履歴の書き換えは合意が必要です。'),

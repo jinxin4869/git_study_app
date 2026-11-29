@@ -13,7 +13,7 @@ import { inspectCommand, READ_ONLY_COMMANDS } from './inspect-commands';
 import { answersAt, fetchRefs, remoteCommand } from './remote-commands';
 import { stashCommand } from './stash-commands';
 import { isUnmerged, hasUnmergedPaths, clearUnmergedPaths } from './conflicts';
-import { recordResolutions, reuseResolutions } from './rerere';
+import { forgetPending, recordResolutions, reuseResolutions } from './rerere';
 import { newCommitId } from './simulation-ids';
 
 export interface ConflictResolutionSession {
@@ -325,6 +325,7 @@ export class GitEngine {
     if (mode !== 'soft') {
       clearUnmergedPaths(this.state);
       delete this.state.pendingMerge;
+      forgetPending(this.state);
     }
 
     return { success: true, message: `HEAD is now at ${commitId.substring(0,7)} ${targetCommit.message}`, newState: this.state };
@@ -343,6 +344,7 @@ export class GitEngine {
       this.state.index = pending.index;
       delete this.state.pendingMerge;
       clearUnmergedPaths(this.state);
+      forgetPending(this.state);
       return { success: true, message: 'Merge aborted.', newState: this.state };
     }
     if (this.state.pendingMerge || this.state.operation || hasUnmergedPaths(this.state)) return { success: false, message: 'Complete or abort the current operation first.' };
@@ -489,11 +491,10 @@ export class GitEngine {
         ? { path, status: 'deleted' }
         : { path, status: content === head[path] ? 'unmodified' : 'staged', content };
     }
-    const recorded = recordResolutions(this.state, visiblePaths);
     // Like Git, staging records the user's choice, even when marker text remains.
     // Lesson content requirements decide whether that choice is a correct resolution.
     clearUnmergedPaths(this.state, new Set(visiblePaths));
-    return { success: true, message: recorded.join('\n'), newState: this.state };
+    return { success: true, message: '', newState: this.state };
   }
 
   private commit(args: string[]): CommandResult {
@@ -552,7 +553,8 @@ export class GitEngine {
     else this.state.HEAD.value = commitId;
     this.state.index = dictionary();
     delete this.state.pendingMerge;
-    return { success: true, message: `[${this.state.HEAD.value}] ${message}`, newState: this.state };
+    const recorded = recordResolutions(this.state, newTree);
+    return { success: true, message: [`[${this.state.HEAD.value}] ${message}`, ...recorded].join('\n'), newState: this.state };
   }
 
   private configure(args: string[]): CommandResult {
@@ -915,10 +917,13 @@ export class GitEngine {
       const untracked = Object.fromEntries(Object.entries(this.replayUntrackedFiles()).filter(([path]) => headTree(pending.original)[path] === undefined));
       const commits = this.state.commits;
       const reflog = this.state.reflog;
+      // Resolutions recorded by a --continue before the abort stay, like the commits and the reflog.
+      const resolutions = this.state.rerere?.resolutions;
       this.state = cloneGitData(pending.original);
       this.state.workingDirectory = { ...this.state.workingDirectory, ...untracked };
       this.state.commits = { ...commits, ...this.state.commits };
       this.state.reflog = reflog;
+      if (resolutions) this.state.rerere = { resolutions, pending: dictionary() };
       return { success: true, message: `${kind} aborted.`, newState: this.state };
     }
     if (args[0] === '--continue' || args[0] === '--skip') {
@@ -945,20 +950,24 @@ export class GitEngine {
         delete pending.awaiting;
         return this.runReplay();
       }
+      let recorded: string[] = [];
       if (args[0] === '--continue') {
         const tree = indexTree(this.state);
         if (hasUnmergedPaths(this.state) ||
           [...new Set([...Object.keys(tree), ...Object.keys(headTree(this.state))])].filter(path => inSparseScope(this.state, path)).some(path => tree[path] !== this.state.workingDirectory[path])) return { success: false, message: 'Resolve and stage all changes first.' };
         const result = this.commit([...(pending.current.amend ? ['--amend'] : []), '-m', pending.current.message]);
         if (!result.success) return result;
+        recorded = result.message.split('\n').filter(line => line.startsWith('Recorded resolution'));
       } else {
         this.state.workingDirectory = { ...headTree(this.state), ...this.replayUntrackedFiles() };
         this.state.index = dictionary();
         clearUnmergedPaths(this.state);
+        forgetPending(this.state);
       }
       pending.remaining.shift();
       delete pending.current;
-      return this.runReplay();
+      const replayed = this.runReplay();
+      return recorded.length ? { ...replayed, message: [...recorded, replayed.message].join('\n') } : replayed;
     }
     if (pending || this.state.pendingMerge || hasUnmergedPaths(this.state)) return { success: false, message: 'Complete or abort the current operation first.' };
     if (!cleanTrackedFiles(this.state)) return { success: false, message: 'Commit or stash local changes first.' };
