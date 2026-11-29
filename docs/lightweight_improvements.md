@@ -1,6 +1,6 @@
 # 軽量改善の対応と残件（2026-11-29 JST更新）
 
-この更新をmainへ取り込んだ状態を対象に、PR#16〜#35と#43〜#82の対応範囲を記録します。公開カタログは153演習です。以前の調査表より、このページと[ロードマップ冒頭の最新状況](remaining_work_roadmap.md)を優先します。全98候補を再評価した集計ではありません。
+この更新をmainへ取り込んだ状態を対象に、PR#16〜#35と#43〜#88の対応範囲を記録します。公開カタログは165演習です。以前の調査表より、このページと[ロードマップ冒頭の最新状況](remaining_work_roadmap.md)を優先します。全98候補を再評価した集計ではありません。
 
 ## ステータスの扱い
 
@@ -52,14 +52,18 @@
 | 2026-11-29 | [#80](https://github.com/jinxin4869/git_study_app/pull/80) | コミットの多い履歴でのグラフのブラウザ計測、状態が変わらないときは描き直さない。[結果](browser_performance_baseline.md) | O02 |
 | 2026-11-29 | [#81](https://github.com/jinxin4869/git_study_app/pull/81) | 範囲を指定したcherry-pick・revert、`git grep`と2演習（151演習） | G08 |
 | 2026-11-29 | [#82](https://github.com/jinxin4869/git_study_app/pull/82) | 模擬PRの保護ルール（直線の履歴の必須・古い承認の扱い）と2演習（153演習） | G04 |
+| 2026-11-29 | [#84](https://github.com/jinxin4869/git_study_app/pull/84) | 実機確認のM01〜M06を、ブラウザで再現できる範囲でE2Eに（IMEの変換はChromiumの入力の経路で再現）。[自動で確かめる範囲](manual_device_checks.md) | A01〜A05・A09・T07・T08 |
+| 2026-11-29 | [#85](https://github.com/jinxin4869/git_study_app/pull/85) | 古い承認を取り消すのは演習のリポジトリの設定だと説明し、`gh pr view`に保護ルールを表示 | G04 |
+| 2026-11-29 | [#86](https://github.com/jinxin4869/git_study_app/pull/86) | 模擬PRのレビューのスレッド（会話の解決の必須）とCODEOWNERS（コードオーナーのレビューの必須）と2演習（155演習） | G04 |
+| 2026-11-29 | [#87](https://github.com/jinxin4869/git_study_app/pull/87) | CIの失敗ログ（`gh run view --log-failed`）と失敗したジョブの再実行（`gh run rerun --failed`）と2演習（157演習） | G05 |
+| 2026-11-29 | [#88](https://github.com/jinxin4869/git_study_app/pull/88) | Forkとupstreamの3演習、接続先の誤りとHTTPSの認証失敗の2演習、rerereの2演習、range-diffの1演習（165演習） | G03/G06/G10/G08 |
 
 ## 一部完了の項目と残件
 
 | ID / ステータス | 完了した範囲 | 残る範囲 |
 | --- | --- | --- |
 | L06 / 一部完了 | 難易度・完了/未完了等の探索、49課題の再分類、所要時間の目安、各ブラウザでの自分の所要時間と復習の絞り込み（[#46](https://github.com/jinxin4869/git_study_app/pull/46)） | 利用者全体の所要時間の集計による目安の見直し（外部へ送らないため未実施） |
-| G04 / 一部完了 | Draftと準備完了・マージ拒否、base変更・再確認、保護ルールの2つ（[#82](https://github.com/jinxin4869/git_study_app/pull/82)） | レビュースレッド、CODEOWNERS、ほかの保護ルール（[#79](https://github.com/jinxin4869/git_study_app/issues/79)） |
-| G08 / 一部完了 | cherry-pick -xの移植元記録、範囲の移植と`git grep`（[#81](https://github.com/jinxin4869/git_study_app/pull/81)） | range-diff等 |
+| G04 / 一部完了 | Draftと準備完了・マージ拒否、base変更・再確認、保護ルール（直線の履歴・古い承認の扱い・会話の解決・コードオーナーのレビュー。[#82](https://github.com/jinxin4869/git_study_app/pull/82)・[#85](https://github.com/jinxin4869/git_study_app/pull/85)・[#86](https://github.com/jinxin4869/git_study_app/pull/86)）、レビューのスレッド、CODEOWNERS | 実ユーザーへのレビュー依頼、ほかの保護ルール（署名の必須・デプロイの成功の必須など）、スレッドを差分の行に限ること |
 | E06/T09 / 一部完了 | 計測、基本/高度な操作列、保存境界、全公開教材の整合性検査 | 未検証分岐を評価し、具体的な不具合・新操作に応じて追加。今回追加済みのworktree/bisect/sparse/部分stage/todo検証を未着手には戻さない |
 | O01/O02 / 一部完了 | Node上の合成履歴の計測基盤、ブラウザでの端末出力の計測（[#57](https://github.com/jinxin4869/git_study_app/pull/57)）、グラフの描画のブラウザ計測と描き直しの省略（[#80](https://github.com/jinxin4869/git_study_app/pull/80)） | 実機・長時間の利用、1,000コミットを超える履歴 |
 | D06 / 一部完了 | 名義確認、資産/依存の棚卸しと出典・本文・hash記録 | 9種の固定版の独立したライセンス本文を未確保（扱いは[#78](https://github.com/jinxin4869/git_study_app/issues/78)で決める）。native binaryを再配布する場合の条件確認。全配布形態の許諾確認完了ではない |
@@ -69,10 +73,10 @@
 
 | ID / ステータス | 残る作業・理由 |
 | --- | --- |
-| G03/G11/G12/G13 / 未着手 | Fork/upstream、チーム運用、OS差、特定GUIの一連教材 |
-| G05/G06/G10 / 未着手 | CIログ/再実行、認証失敗、rerere等の追加教材・操作 |
+| G11/G12/G13 / 未着手 | チーム運用、OS差、特定GUIの一連教材 |
+| G05 / 一部完了 | CIの失敗ログと再実行（[#87](https://github.com/jinxin4869/git_study_app/pull/87)）。YAML・ジョブの構成・required checksの設定は未着手 |
 | E04 / 保留 | index表現の全面統一。E08/O03の前提にせず、具体的な不具合・保守上の必要性が見つかった部分を検討 |
-| A02/A09等の実機確認 / 対象外 | 実機IME・Safari・読み上げ等は利用者の指示で今回対象外。手順のみあり、検証済みではない |
+| A02/A09等の実機確認 / 一部を自動化 | ブラウザで再現できる範囲はE2Eで確かめる（[#84](https://github.com/jinxin4869/git_study_app/pull/84)）。実際のIME・ソフトキーボードの重なり方・読み上げソフト・実機のSafariは未確認で、手順と結果票だけがある |
 | P08/O08/O09等 / 保留 | アカウント・クラウド同期・外部計測・PWA等は利用目的が具体化した時に再検討 |
 | 判断待ち（Issue） | ライセンス本文がない9種の扱い（[#78](https://github.com/jinxin4869/git_study_app/issues/78)）。途中保存と端末出力は上限で切らないと決めた（[#56](https://github.com/jinxin4869/git_study_app/issues/56)） |
 

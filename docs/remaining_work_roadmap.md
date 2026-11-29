@@ -2,7 +2,7 @@
 
 ## 完了状況の更新（2026-11-29 JST）
 
-この更新をmainへ取り込んだ状態の対応範囲です。PR#16〜#35と#43〜#82の完了日・関連PR・残件は[軽量改善の対応と残件](lightweight_improvements.md)で追跡します。完了した項目は削除せず記録を残し、通常の残作業一覧から外します。完了日はマージ日のJSTです。
+この更新をmainへ取り込んだ状態の対応範囲です。PR#16〜#35と#43〜#88の完了日・関連PR・残件は[軽量改善の対応と残件](lightweight_improvements.md)で追跡します。完了した項目は削除せず記録を残し、通常の残作業一覧から外します。完了日はマージ日のJSTです。
 
 | 対象 | ステータス | 完了した範囲・関連PR | 完了日・最新反映日（JST） |
 | --- | --- | --- | --- |
@@ -16,8 +16,11 @@
 | G09 | 完了（比較教材・既存救出・dry-runの範囲） | 記録済みコミットと未記録編集、削除候補とバックアップの比較・3問。[#32](https://github.com/jinxin4869/git_study_app/pull/32)、[復旧の限界](recovery_boundaries.md)。実削除や永久復旧の保証は範囲外 | 2026-10-26 |
 | L10 | 完了（2課題の範囲） | 公開対象の選別、共有履歴と未公開作業の保護をヒントなしで判断。[#33](https://github.com/jinxin4869/git_study_app/pull/33)、[総合課題](independent_capstones.md) | 2026-10-26 |
 | L06 | 一部完了 | 探索と49課題の難易度再分類は完了。[#16](https://github.com/jinxin4869/git_study_app/pull/16)・[#34](https://github.com/jinxin4869/git_study_app/pull/34)。各ブラウザでの自分の所要時間と、前回の完了で開いたヒントの段階の記録・復習の絞り込みは[#46](https://github.com/jinxin4869/git_study_app/pull/46)。[未計測の目安](lesson_difficulty.md)の見直しに使う利用者全体の集計は、外部へ送らないため未実施 | 2026-11-29 |
-| G04 | 一部完了 | Draft・base変更・再確認と保存再開は完了。[#25](https://github.com/jinxin4869/git_study_app/pull/25)・[#35](https://github.com/jinxin4869/git_study_app/pull/35)。[対応範囲](mock_pr_base_change.md)。保護ルールの2つ（直線の履歴の必須・新しいpushで承認を取り消さない設定）と2演習は[#82](https://github.com/jinxin4869/git_study_app/pull/82)。スレッド・CODEOWNERS・ほかの保護ルールは[#79](https://github.com/jinxin4869/git_study_app/issues/79)に残る | 2026-11-29 |
-| G08 | 一部完了 | cherry-pick -xは[#24](https://github.com/jinxin4869/git_study_app/pull/24)。範囲を指定したcherry-pick・revertと`git grep`、2演習は[#81](https://github.com/jinxin4869/git_study_app/pull/81)。range-diff等は残る | 2026-11-29 |
+| G04 | 一部完了 | Draft・base変更・再確認と保存再開は[#25](https://github.com/jinxin4869/git_study_app/pull/25)・[#35](https://github.com/jinxin4869/git_study_app/pull/35)。保護ルールの直線の履歴の必須と古い承認の扱いは[#82](https://github.com/jinxin4869/git_study_app/pull/82)・[#85](https://github.com/jinxin4869/git_study_app/pull/85)、レビューのスレッド（会話の解決の必須）とCODEOWNERS（コードオーナーのレビューの必須）は[#86](https://github.com/jinxin4869/git_study_app/pull/86)。実ユーザーへのレビュー依頼とほかの保護ルールは残る | 2026-11-29 |
+| G08 | 完了（記載範囲） | cherry-pick -xは[#24](https://github.com/jinxin4869/git_study_app/pull/24)。範囲を指定したcherry-pick・revertと`git grep`は[#81](https://github.com/jinxin4869/git_study_app/pull/81)。range-diffは[#88](https://github.com/jinxin4869/git_study_app/pull/88) | 2026-11-29 |
+| G03/G06/G10 | 完了（記載範囲） | Forkとupstreamの3演習、接続先の誤りとHTTPSの認証失敗の2演習、rerereの2演習は[#88](https://github.com/jinxin4869/git_study_app/pull/88)。SSH鍵の作成と登録、資格情報マネージャーは扱わない | 2026-11-29 |
+| G05 | 一部完了 | CIの失敗ログと再実行の2演習は[#87](https://github.com/jinxin4869/git_study_app/pull/87)。YAML・ジョブの構成・required checksの設定は残る | 2026-11-29 |
+| A01〜A05・A09・T07・T08（実機確認） | 一部を自動化 | M01〜M06をブラウザで再現できる範囲でE2Eにした（[#84](https://github.com/jinxin4869/git_study_app/pull/84)、[範囲](manual_device_checks.md)）。実機での確認は未実施 | 2026-11-29 |
 | E05 | 完了（記載範囲） | ID衝突防止は[#28](https://github.com/jinxin4869/git_study_app/pull/28)。同時刻のコミットの並び順の検証と修正は[#77](https://github.com/jinxin4869/git_study_app/pull/77)。時刻とIDは`Date.now`と`Math.random`の差し替えで固定できるので、専用の注入口は作らない | 2026-11-29 |
 | E06/T09 | 一部完了 | 計測・基本/高度な固定seed列・全公開教材・保存境界は[#21](https://github.com/jinxin4869/git_study_app/pull/21)・[#22](https://github.com/jinxin4869/git_study_app/pull/22)。未検証経路は必要性を評価して追加 | 2026-10-26 |
 | O01/O02 | 一部完了 | Node上の合成履歴計測は[#23](https://github.com/jinxin4869/git_study_app/pull/23)。ブラウザでの端末出力の計測は[#57](https://github.com/jinxin4869/git_study_app/pull/57)（[結果](browser_performance_baseline.md)）。グラフの描画のブラウザ計測と、状態が変わらないときの描き直しの省略は[#80](https://github.com/jinxin4869/git_study_app/pull/80)。実機・長時間の利用、1,000コミットを超える履歴は残る | 2026-11-29 |
