@@ -156,9 +156,10 @@ const matchesGoal = (currentState: GitState, scenario: Scenario, lastCommand?: s
   if (goal.type === 'command_executed') {
       const command = goal.params?.command as string;
       if (!command || !lastCommand) return false;
-      const actual = normalizeCommand(lastCommand);
-      const expected = normalizeCommand(command);
-      return actual === expected || actual.startsWith(expected + ' ');
+      // Tokens, so quoting that leaves the arguments unchanged (grep "TODO" for grep TODO) still matches.
+      const words = (text: string) => tokenizeCommand(normalizeCommand(text)).tokens.map(token => token.text);
+      const actual = words(lastCommand);
+      return words(command).every((word, index) => actual[index] === word);
   }
   if (goal.type === 'file_staged') {
       const name = goal.params?.name as string;

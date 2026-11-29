@@ -154,6 +154,16 @@ describe('cherry-pick and revert of a range', () => {
     expect(messages(git.getState(), 2)).toEqual(['Revert "Fix parser output"', 'Revert "New feature"']);
   });
 
+  it('takes HEAD for an omitted side, and refuses a range mixed with other commits', async () => {
+    const git = await engine();
+    expect(git.execute('git cherry-pick ..c4').success).toBe(true);
+    expect(messages(git.getState(), 3)).toEqual(['Fix parser output', 'Fix parser crash', 'Release notes']);
+    const mixed = await engine();
+    const before = mixed.getState();
+    expect(mixed.execute('git cherry-pick c5 c2..c4')).toMatchObject({ success: false, message: '範囲（A..B）は、ほかのコミットと並べずに1つだけ指定してください。' });
+    expect(mixed.getState()).toEqual(before);
+  });
+
   it('names A...B as unsupported rather than as a missing commit', async () => {
     expect((await engine()).execute('git cherry-pick c2...c4').message).toBe('c2...c4: A...B（対称差）には対応していません。A..Bで指定してください。');
   });

@@ -984,15 +984,17 @@ export class GitEngine {
       this.state.index = dictionary();
       if (remaining.length === 0 && !interactive) return { success: true, message: onto === undefined ? 'Fast-forward.' : 'Successfully rebased.', newState: this.state };
     } else {
-      // A..B means the commits after A up to B, following first parents. cherry-pick applies them oldest first;
-      // revert applies them newest first, as real Git does to avoid conflicting with the later changes.
+      // A..B means the commits from B along first parents until one reachable from A (an omitted side is HEAD).
+      // cherry-pick applies them oldest first; revert newest first, as real Git does to avoid conflicting with later changes.
+      // Real Git walks all arguments as one revision list, so a range is accepted only on its own.
+      if (targets.length > 1 && targets.some(arg => arg.includes('..'))) return { success: false, message: '範囲（A..B）は、ほかのコミットと並べずに1つだけ指定してください。' };
       const resolved: (string | undefined)[] = [];
       for (const arg of targets) {
         if (arg.includes('...')) return { success: false, message: `${arg}: A...B（対称差）には対応していません。A..Bで指定してください。` };
-        const range = arg.match(/^(.+?)\.\.(.+)$/);
+        const range = arg.match(/^(.*?)\.\.(.*)$/);
         if (!range) { resolved.push(resolveRevision(this.state, arg)); continue; }
-        const from = resolveRevision(this.state, range[1]);
-        const to = resolveRevision(this.state, range[2]);
+        const from = resolveRevision(this.state, range[1] || 'HEAD');
+        const to = resolveRevision(this.state, range[2] || 'HEAD');
         if (!from || !to) { resolved.push(undefined); continue; }
         const picked: string[] = [];
         for (let id: string | undefined = to; id && this.state.commits[id] && !isAncestor(this.state.commits, id, from); id = this.state.commits[id].parents[0]) picked.push(id);

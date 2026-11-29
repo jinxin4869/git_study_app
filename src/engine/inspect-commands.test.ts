@@ -5,6 +5,7 @@ import { supportedCommands } from './command-input';
 import type { GitState } from '@/types/git';
 import { GitEngine } from './git-simulator';
 import { scenarios } from './scenarios';
+import { checkGoal } from './goal-checker';
 
 /** Frozen objects throw on any write in strict mode, so a mutation anywhere in the state fails the test. */
 const freeze = <T,>(value: T): T => {
@@ -111,6 +112,14 @@ describe('git grep', () => {
     expect(grep('-i', 'usage').message).toBe('README.md:Usage');
     expect(grep('-l', 'TODO').message).toBe('README.md\napp.ts');
     expect(grep('TODO', '--', 'app.ts').message).toBe('app.ts:// TODO: handle errors');
+    expect(grep('TODO', '--', './app.ts').message).toBe('app.ts:// TODO: handle errors');
+    expect(grep('-l', 'TODO', '--', '.').message).toBe('README.md\napp.ts');
+  });
+
+  it('meets the lesson goal however the search word is quoted', () => {
+    const lesson = scenarios.find(item => item.id === 'history-grep')!;
+    for (const command of ['git grep -n TODO', 'git grep -n "TODO"', "git  grep -n 'TODO'"]) expect(checkGoal(state(), lesson, command), command).toBe(true);
+    expect(checkGoal(state(), lesson, 'git grep TODO')).toBe(false);
   });
 
   it('skips untracked files and reports no match as an unsuccessful search', () => {

@@ -10,7 +10,8 @@ import { unsupportedArgument } from './command-input';
 function grep(state: GitState, args: string[]): CommandResult {
   const separator = args.indexOf('--');
   const options = separator < 0 ? args : args.slice(0, separator);
-  const paths = separator < 0 ? [] : args.slice(separator + 1);
+  // `.` and a leading `./` name the repository root, so `-- .` searches everything.
+  const paths = (separator < 0 ? [] : args.slice(separator + 1)).map(path => path.replace(/^\.\//, '')).filter(path => path !== '.' && path !== '');
   const words = options.filter(arg => !arg.startsWith('-'));
   if (words.length !== 1) return { success: false, message: 'このアプリは git grep [-n] [-i] [-l] <文字列> [-- <パス...>] に対応しています。' };
   const ignoreCase = options.includes('-i');
