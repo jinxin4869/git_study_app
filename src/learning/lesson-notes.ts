@@ -26,6 +26,8 @@ export const lessonNotes: Record<string, LessonNote> = {
   'interactive-reword': note('内容と順序を保ちながら、Featureの説明だけをImprove appへ変えます。', '履歴のDocs、Improve app、Initialという順と、両ファイルの内容を確認します。', 'このアプリのrewordは一時停止後にamendします。実Gitではメッセージ用エディタが開きます。'),
   'interactive-reorder': note('独立した文書変更を先へ移し、その後にアプリ変更を記録します。', '古い順ではDocsからFeatureへ進み、両方の内容が残ることを確認します。', '順序を変えると変更の依存関係によって競合します。任意の並べ替えが成功するわけではありません。'),
   'interactive-drop': note('Featureを履歴から外し、Docsだけをc1の後へ残します。', 'app.tsがversion 1へ戻り、文書とDocsのメッセージが残ることを確認します。', 'dropはその変更を適用しません。後のコミットが依存していると競合する場合があります。'),
+  'interactive-autosquash': note('commitの--fixupは「fixup! 件名」というコミットを作り、対話的rebaseの--autosquashがそれを対象のコミットの直後へ動かしてfixupにします。レビュー中の修正を、後でまとめやすく記録できます。', 'Docs、Feature、Initialという履歴で、Featureの時点からapp.tsが修正済みで、fixup!のコミットが残っていないことを確認します。', 'autosquashは件名で対象を探します。この模擬環境は件名の完全一致だけに対応し、--fixup=amend:などの形式は扱いません。'),
+  'interactive-rebase-onto': note('rebaseの--ontoは、古い土台より後のコミットだけを、指定した新しい土台の上へ載せ直します。間違ったブランチから作業を始めたときに使います。', 'feature-bがLogin、Initialの順になり、experiment.tsを含まないことを確認します。', '載せ直したコミットは新しいIDになります。すでに共有したブランチで使うと、他の人の履歴とずれます。'),
   'interactive-split': note('editで止め、まとめた記録を作業内容として戻し、AppとDocsを別々に選んで記録します。', 'Docs、App、Initialという履歴と、途中のAppに文書変更を混ぜていないことを確認します。', 'mixed resetは編集内容を残します。続行前に必要な記録を作り、追跡ファイルをクリーンにします。'),
   'advanced-bisect-start': note('正常と異常の境界を、履歴の候補を試しながら絞り込む調査を開始します。', '操作案内にbisectの調査中と表示されることを確認します。', 'この模擬調査は主に第一親の直線履歴です。実Gitの複雑な履歴全体を再現しません。'),
   'advanced-bisect-candidate': note('既知の異常c5と正常c1を境界にすると、中間の候補c3を検証できます。', 'bisect中でHEADがc3になり、候補ファイルを読めることを確認します。', 'good/badは実際に検証した結果を指定します。名前から推測して判定する手順ではありません。'),

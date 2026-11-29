@@ -662,22 +662,33 @@ export class GitEngine {
     const messages: string[] = [];
     let amend = false;
     let noEdit = false;
+    let fixup: string | undefined;
     for (let i = 0; i < args.length; i++) {
       const arg = args[i];
-      if (arg === '-m') {
+      if (arg === '--fixup') {
+        if (args[i + 1] === undefined) return { success: false, message: 'git commit: --fixup にはまとめ先のコミットを指定してください。' };
+        fixup = args[++i];
+      } else if (arg === '-m') {
         if (args[i + 1] === undefined) return { success: false, message: 'git commit: -m requires a message.' };
         messages.push(args[++i]);
       } else if (arg === '--amend') amend = true;
       else if (arg === '--no-edit') noEdit = true;
       else {
-        return unsupportedArgument('commit', arg, '-m <message>, --amend, --no-edit (with --amend)', [
+        return unsupportedArgument('commit', arg, '-m <message>, --amend, --no-edit (with --amend), --fixup <commit>', [
           '-a', '--all', '--allow-empty', '--allow-empty-message', '--message', '-F', '--file',
           '--author', '--date', '-s', '--signoff', '-S', '--gpg-sign', '-q', '--quiet', '-v', '--verbose',
-          '--dry-run', '--no-verify', '-n', '--only', '-o', '--include', '-i', '--fixup', '--squash', '--reset-author',
+          '--dry-run', '--no-verify', '-n', '--only', '-o', '--include', '-i', '--squash', '--reset-author',
         ]);
       }
     }
     if (noEdit && !amend) return { success: false, message: 'このアプリでは --no-edit は --amend と併用してください。' };
+    if (fixup !== undefined) {
+      if (amend || messages.length) return { success: false, message: 'このアプリの --fixup は -m・--amend と併用できません。' };
+      const target = resolveRevision(this.state, fixup);
+      if (!target) return { success: false, message: 'Commit not found.' };
+      // The subject is what rebase --autosquash matches to find where the fix belongs.
+      messages.push(`fixup! ${this.state.commits[target].message.split('\n')[0]}`);
+    }
     const parentId = this.resolveHeadCommitId();
     const previous = parentId ? this.state.commits[parentId] : undefined;
     const message = messages.length ? messages.join('\n\n') : amend && noEdit ? previous?.message : undefined;
@@ -1052,7 +1063,11 @@ export class GitEngine {
 
   private replayOperation(kind: 'rebase' | 'cherry-pick' | 'revert', args: string[]): CommandResult {
     if (args.some(arg => ['--continue', '--abort', '--skip'].includes(arg)) && args.length !== 1) return { success: false, message: `git ${kind} の続行・中断・skipには追加引数を指定しないでください。` };
-    if (kind === 'rebase' && args.filter(arg => !['-i', '--interactive', '--continue', '--abort', '--skip'].includes(arg)).length > 1) return { success: false, message: 'このアプリのrebaseは一つの載せ替え先に対応しています。追加のブランチ指定や--ontoには未対応です。' };
+    // --onto <newbase> <upstream>: replay upstream..HEAD onto newbase instead of onto upstream itself.
+    const ontoIndex = kind === 'rebase' ? args.indexOf('--onto') : -1;
+    const onto = ontoIndex >= 0 ? args[ontoIndex + 1] : undefined;
+    const plain = ontoIndex >= 0 ? args.filter((_, index) => index !== ontoIndex && index !== ontoIndex + 1) : args;
+    if (kind === 'rebase' && plain.filter(arg => !['-i', '--interactive', '--autosquash', '--continue', '--abort', '--skip'].includes(arg)).length > 1) return { success: false, message: 'このアプリのrebaseは一つの載せ替え先（--ontoでは古い土台）に対応しています。追加のブランチ指定には未対応です。' };
     const pending = this.state.operation;
     if (args[0] === '--abort') {
       if (!pending || pending.kind !== kind) return { success: false, message: 'No matching operation in progress.' };
@@ -1107,8 +1122,10 @@ export class GitEngine {
     if (pending || this.state.pendingMerge || hasUnmergedPaths(this.state)) return { success: false, message: 'Complete or abort the current operation first.' };
     if (!cleanTrackedFiles(this.state)) return { success: false, message: 'Commit or stash local changes first.' };
     const interactive = kind === 'rebase' && (args.includes('-i') || args.includes('--interactive'));
+    const autosquash = kind === 'rebase' && args.includes('--autosquash');
+    if (autosquash && !interactive) return { success: false, message: 'このアプリでは --autosquash を -i と組み合わせて使います（git rebase -i --autosquash <upstream>）。' };
     const recordOrigin = kind === 'cherry-pick' && args.includes('-x');
-    const targets = args.filter(arg => !['-i', '--interactive', ...(kind === 'cherry-pick' ? ['-x'] : [])].includes(arg));
+    const targets = plain.filter(arg => !['-i', '--interactive', '--autosquash', ...(kind === 'cherry-pick' ? ['-x'] : [])].includes(arg));
     if (!targets.length || targets.some(arg => arg.startsWith('-'))) return { success: false, message: `${kind}: specify a commit or branch; supported controls: --continue/--abort/--skip` };
     const original = this.getState();
     const currentId = this.resolveHeadCommitId();
@@ -1116,11 +1133,12 @@ export class GitEngine {
     let remaining: string[];
     if (kind === 'rebase') {
       if (this.state.HEAD.type !== 'branch') return { success: false, message: 'Switch to a branch before rebasing.' };
-      const target = resolveRevision(this.state, targets[0]);
-      if (!target) return { success: false, message: 'Target not found.' };
-      const common = mergeBase(this.state.commits, currentId, target);
+      const upstream = resolveRevision(this.state, targets[0]);
+      const target = onto === undefined ? upstream : resolveRevision(this.state, onto);
+      if (!upstream || !target) return { success: false, message: 'Target not found.' };
+      const common = mergeBase(this.state.commits, currentId, upstream);
       if (!common) return { success: false, message: 'Unrelated histories.' };
-      if (common === target && !interactive) return { success: true, message: 'Already up to date.' };
+      if (onto === undefined && common === target && !interactive) return { success: true, message: 'Already up to date.' };
       remaining = [];
       let cursor: string | undefined = currentId;
       while (cursor && cursor !== common) {
@@ -1142,7 +1160,7 @@ export class GitEngine {
     this.state.operation = { kind, original, remaining, ...(recordOrigin ? { recordOrigin: true } : {}) };
     if (interactive) {
       this.state.operation.awaiting = 'todo';
-      this.state.operation.todo = remaining.map(id => `pick ${id} ${this.state.commits[id].message}`).join('\n');
+      this.state.operation.todo = todoRows(this.state.commits, remaining, autosquash).map(([action, id]) => `${action} ${id} ${this.state.commits[id].message}`).join('\n');
       return { success: true, message: 'todoを編集して git rebase --continue を実行してください。reword/editは適用後に一時停止し、commit --amendなどで編集できます。', newState: this.getState() };
     }
     return this.runReplay();
@@ -1196,4 +1214,27 @@ export class GitEngine {
     const { tree, conflictedPaths } = mergeTrees(base.tree, ours.tree, theirs.tree, theirs.id.substring(0, 7));
     return { tree, hasConflict: conflictedPaths.length > 0, conflictedPaths };
   }
+}
+
+/**
+ * The interactive rebase todo. With autosquash, each "fixup! <subject>" or "squash! <subject>" commit moves right
+ * after the earlier commit with that subject (after any fixes already placed there) and takes that action.
+ */
+function todoRows(commits: GitState['commits'], ids: string[], autosquash: boolean): ['pick' | 'fixup' | 'squash', string][] {
+  const rows: ['pick' | 'fixup' | 'squash', string][] = ids.map(id => ['pick', id]);
+  if (!autosquash) return rows;
+  const subject = (id: string) => commits[id].message.split('\n')[0];
+  const lastPlaced = new Map<string, string>();
+  for (const id of ids) {
+    const match = subject(id).match(/^(fixup|squash)! (.+)$/);
+    if (!match) continue;
+    const position = rows.findIndex(row => row[1] === id);
+    const target = rows.slice(0, position).find(row => subject(row[1]) === match[2]);
+    if (!target) continue;
+    rows.splice(position, 1);
+    const anchor = lastPlaced.get(target[1]) ?? target[1];
+    rows.splice(rows.findIndex(row => row[1] === anchor) + 1, 0, [match[1] as 'fixup' | 'squash', id]);
+    lastPlaced.set(target[1], id);
+  }
+  return rows;
 }

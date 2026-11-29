@@ -145,5 +145,7 @@
   "capstone-selective-delivery",
   "capstone-shared-recovery",
   "github-squash-merge",
-  "github-rebase-merge"
+  "github-rebase-merge",
+  "interactive-autosquash",
+  "interactive-rebase-onto"
 ]
