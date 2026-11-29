@@ -55,10 +55,12 @@ function changedPaths(server: Server, baseId: string, headId: string): string[] 
 
 /** gh run view <id> --log-failed and gh run rerun <id> --failed, for the failed run recorded on a PR's checks. */
 function runCommand(state: GitState, args: string[]): CommandResult {
-  const [action, reference, ...rest] = args;
+  const [action, ...rest] = args;
   const flag = action === 'view' ? '--log-failed' : '--failed';
-  if (!['view', 'rerun'].includes(action) || !/^[1-9]\d*$/.test(reference ?? '') || rest.length !== 1 || rest[0] !== flag) return { success: false, message: '対応コマンド: gh run view <run番号> --log-failed / gh run rerun <run番号> --failed' };
-  const pr = Object.values(state.github!.pullRequests).find(item => item.checks?.run?.id === Number(reference));
+  // The flag may come before or after the run number, as with gh.
+  const reference = rest.filter(arg => arg !== flag);
+  if (!['view', 'rerun'].includes(action) || rest.length !== 2 || reference.length !== 1 || !/^[1-9]\d*$/.test(reference[0])) return { success: false, message: '対応コマンド: gh run view <run番号> --log-failed / gh run rerun <run番号> --failed' };
+  const pr = Object.values(state.github!.pullRequests).find(item => item.checks?.run?.id === Number(reference[0]));
   const run = pr?.checks?.run;
   if (!pr || !run) return { success: false, message: '指定したrunがありません。gh pr checksでrun番号を確かめてください。' };
   if (action === 'view') return { success: true, message: `${run.job} / ${run.step}\n${run.log}`, newState: state };
@@ -136,6 +138,8 @@ export function githubCommand(state: GitState, args: string[], simulated: boolea
   if (simulated) {
     if (pr.status !== 'open') return fail('PRは開いていません。');
     if (action === 'ci' && ['pass', 'fail'].includes(args[1])) {
+      // A run already recorded for this commit is read and rerun with gh run, not overwritten.
+      if (pr.checks?.run && pr.checks.commitId === latest) return fail(`このコミットのCIはrun ${pr.checks.run.id}で実行済みです。gh run view ${pr.checks.run.id} --log-failedでログを読み、必要ならgh run rerun ${pr.checks.run.id} --failedで再実行してください。`);
       pr.checks = { commitId: latest, status: args[1] === 'pass' ? 'success' : 'failure' };
       return success(`模擬CI: ${pr.checks.status} (${latest})`);
     }

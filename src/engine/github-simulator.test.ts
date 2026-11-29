@@ -310,10 +310,13 @@ describe('CI logs and reruns', () => {
     expect(engine.execute('gh run view 101 --log-failed').message).toContain('Expected: "reject empty password"');
     expect(engine.execute('gh run view 999 --log-failed').success).toBe(false);
     expect(engine.execute('gh run view 101').success).toBe(false);
+    expect(engine.execute('gh run view --log-failed 101').success).toBe(true);
   });
 
   it('passes a flaky failure on rerun but fails a real one again, and refuses a run of an older commit', () => {
     const flaky = new GitEngine(lesson('github-ci-rerun').initialState);
+    // The recorded run cannot be overwritten to skip reading it.
+    expect(flaky.execute('simulate ci pass 1').message).toContain('run 102で実行済みです');
     expect(flaky.execute('gh run rerun 102 --failed').message).toBe('run 102の失敗したジョブを再実行し、成功しました。');
     expect(flaky.execute('gh pr checks 1').message).toBe('CI: success (c3)');
     const real = new GitEngine(lesson('github-ci-log').initialState);
