@@ -52,7 +52,7 @@
     },
     {
       "name": "framer-motion",
-      "version": "14.7.1",
+      "version": "14.14.0",
       "license": "MIT",
       "source": "node_modules/framer-motion/LICENSE.md",
       "file": "public/licenses/packages/framer-motion.txt",
@@ -60,7 +60,7 @@
     },
     {
       "name": "lucide-react",
-      "version": "1.64.0",
+      "version": "1.77.0",
       "license": "ISC",
       "source": "node_modules/lucide-react/LICENSE",
       "file": "public/licenses/packages/lucide-react.txt",
@@ -92,7 +92,7 @@
     },
     {
       "name": "tailwind-merge",
-      "version": "3.7.0",
+      "version": "3.7.1",
       "license": "MIT",
       "source": "node_modules/tailwind-merge/LICENSE.md",
       "file": "public/licenses/packages/tailwind-merge.txt",
