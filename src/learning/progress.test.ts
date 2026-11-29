@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ProgressStore, PROGRESS_PREFIX, SELECTION_KEY, completedFromSnapshot } from './progress';
+import { ProgressStore, PROGRESS_PREFIX, SELECTION_KEY, completedFromSnapshot, detailsFromSnapshot, formatDuration } from './progress';
 
 class MemoryStorage {
   data = new Map<string, string>();
@@ -161,5 +161,41 @@ describe('versioned browser learning records', () => {
     };
     expect(store.clear('one')).toContain('削除できません');
     expect(store.snapshot().completed.get('one')).toBe(99);
+  });
+});
+
+describe('per-completion review details', () => {
+  it('keeps hint level and duration as optional fields of the version 1 record', () => {
+    const { store, storage } = create();
+    expect(store.complete('one', 10, { hintLevel: 2, durationMs: 65_000 })).toBeNull();
+    expect(JSON.parse(storage.data.get(`${PROGRESS_PREFIX}complete:one`)!)).toEqual({ version: 1, id: 'one', completedAt: 10, hintLevel: 2, durationMs: 65_000 });
+    expect(create(storage).store.snapshot().details.get('one')).toEqual({ hintLevel: 2, durationMs: 65_000 });
+  });
+
+  it('reads records written before the details existed and drops invalid details without losing the completion', () => {
+    const { store, storage } = create();
+    storage.data.set(`${PROGRESS_PREFIX}complete:one`, JSON.stringify({ version: 1, id: 'one', completedAt: 5 }));
+    storage.data.set(`${PROGRESS_PREFIX}complete:two`, JSON.stringify({ version: 1, id: 'two', completedAt: 6, hintLevel: 9, durationMs: -1 }));
+    const snapshot = store.snapshot();
+    expect([...snapshot.completed]).toEqual([['one', 5], ['two', 6]]);
+    expect(snapshot.details.size).toBe(0);
+    expect(snapshot.warnings).toEqual([]);
+    expect(store.complete('one', 7, { hintLevel: 1.5, durationMs: Number.MAX_VALUE })).toBeNull();
+    expect(JSON.parse(storage.data.get(`${PROGRESS_PREFIX}complete:one`)!)).toEqual({ version: 1, id: 'one', completedAt: 7 });
+  });
+
+  it('retains details for unreadable records and unsaved completions only', () => {
+    const { store } = create();
+    store.complete('two', 1, { hintLevel: 3 });
+    const snapshot = { ...store.snapshot(), unreadableCompletions: new Set(['one']) };
+    const previous = new Map([['one', { durationMs: 1 }], ['stale', { durationMs: 2 }]]);
+    const merged = detailsFromSnapshot(snapshot, previous, new Map([['unsaved', { details: { hintLevel: 0 } }]]));
+    expect([...merged.keys()].sort()).toEqual(['one', 'two', 'unsaved']);
+  });
+
+  it('formats durations in seconds and minutes', () => {
+    expect(formatDuration(400)).toBe('0秒');
+    expect(formatDuration(59_400)).toBe('59秒');
+    expect(formatDuration(125_000)).toBe('2分5秒');
   });
 });
