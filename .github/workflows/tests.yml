@@ -10,7 +10,8 @@ permissions:
 
 concurrency:
   group: tests-${{ github.ref }}
-  cancel-in-progress: true
+  # Keep every main commit's result; only superseded PR pushes are cancelled.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Separate job: a dependency update that only needs regenerated inventories still gets test results.
@@ -33,7 +34,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: version
-        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
+        # A separate assignment makes a failed lookup stop the step instead of producing an empty tag.
+        run: |
+          version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
   verify:
     needs: playwright-version
