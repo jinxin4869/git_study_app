@@ -171,3 +171,34 @@ describe('squash and rebase merge', () => {
     expect(checkGoal(state, { ...scenario, goal: { type: 'github_state', params: { mergeMethod: 'squash' } } })).toBe(false);
   });
 });
+
+describe('protection rules', () => {
+  const lesson = (id: string) => githubScenarios.find(s => s.id === id)!;
+
+  it('refuses a merge commit when linear history is required, and accepts squash or rebase for the goal', () => {
+    for (const method of ['squash', 'rebase']) {
+      const engine = new GitEngine(lesson('github-linear-history').initialState);
+      const before = JSON.stringify(engine.getState().mockServers);
+      expect(engine.execute('gh pr merge 1 --merge')).toMatchObject({ success: false, message: '保護ルールで直線の履歴が必須です。マージコミットを作らない--squashか--rebaseでマージしてください。' });
+      expect(JSON.stringify(engine.getState().mockServers)).toBe(before);
+      expect(engine.execute(`gh pr merge 1 --${method}`).success).toBe(true);
+      expect(checkGoal(engine.getState(), lesson('github-linear-history'))).toBe(true);
+    }
+  });
+
+  it('counts an approval of an older commit only when stale approvals are kept, and shows it as old', () => {
+    const push = (engine: GitEngine) => ['echo "version 3" > app.ts', 'git add app.ts', 'git commit -m "Fix login"', 'git push origin feature/login', 'simulate ci pass 1'].forEach(command => engine.execute(command));
+    const kept = new GitEngine(lesson('github-stale-approval').initialState);
+    push(kept);
+    expect(kept.execute('gh pr view 1').message).toContain('レビュー: approved（古いコミットc2へのレビュー）');
+    expect(kept.execute('gh pr merge 1 --merge').success).toBe(true);
+    // Merged on the stale approval, so the lesson's goal (an approval of the fixed commit) stays unmet.
+    expect(checkGoal(kept.getState(), lesson('github-stale-approval'))).toBe(false);
+
+    const dismissed = new GitEngine(lesson('github-stale-approval').initialState);
+    dismissed.loadState({ ...dismissed.getState(), github: { ...dismissed.getState().github!, keepStaleApprovals: false } });
+    push(dismissed);
+    expect(dismissed.execute('gh pr view 1').message).toContain('レビュー: 承認待ち');
+    expect(dismissed.execute('gh pr merge 1 --merge')).toMatchObject({ success: false, message: '最新コミットへの承認が必要です。' });
+  });
+});

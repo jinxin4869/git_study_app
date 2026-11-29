@@ -26,7 +26,8 @@ const matchesGoal = (currentState: GitState, scenario: Scenario, lastCommand?: s
       if (!tree || Object.entries(expected.tree as Record<string, string>).some(([path, content]) => tree[path] !== content)) return false;
     }
     // A merged PR saved before squash/rebase merge existed was always a merge commit.
-    if (expected.mergeMethod && (pr.mergeMethod ?? (pr.status === 'merged' ? 'merge' : undefined)) !== expected.mergeMethod) return false;
+    // A list accepts any of its methods.
+    if (expected.mergeMethod && !([expected.mergeMethod].flat() as unknown[]).includes(pr.mergeMethod ?? (pr.status === 'merged' ? 'merge' : undefined))) return false;
     const server = currentState.mockServers.origin;
     if (expected.baseLog) {
       const want = expected.baseLog as string[];
@@ -210,6 +211,7 @@ const matchesGoal = (currentState: GitState, scenario: Scenario, lastCommand?: s
 export interface GoalCondition { id: string; label: string; met: boolean }
 export interface GoalAssessment { met: boolean; conditions: GoalCondition[] }
 const describeValue = (value: unknown) => typeof value === 'string' ? value : JSON.stringify(value);
+const describeField = (key: string, value: unknown) => key === 'mergeMethod' && Array.isArray(value) ? value.join('か') : describeValue(value);
 const fieldLabels: Record<string, string> = {
   mergeMethod: '模擬PRのマージ方式', baseLog: '模擬サーバーの統合先の履歴（新しい順のメッセージ）',
   localBranchAbsent: 'ローカルで削除したブランチ', localSynced: '模擬サーバーと同じコミットを指すローカルのブランチ',
@@ -248,7 +250,7 @@ export const assessGoal = (state: GitState, scenario: Scenario, lastCommand?: st
         continue;
       }
       const label = key === 'operation' && value === null ? '進行中の履歴操作を終了する' :
-        key === 'clean' ? fieldLabels.clean : `${goal.type === 'github_state' && key === 'tree' ? '模擬PRの統合先に記録されたファイル内容' : fieldLabels[key]}: ${describeValue(value)}`;
+        key === 'clean' ? fieldLabels.clean : `${goal.type === 'github_state' && key === 'tree' ? '模擬PRの統合先に記録されたファイル内容' : fieldLabels[key]}: ${describeField(key, value)}`;
       add(key, label, { type: goal.type, params: { [key]: value, number: params.number, remoteBranch: params.remoteBranch } });
     }
   } else {

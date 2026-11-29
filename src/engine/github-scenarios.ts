@@ -85,3 +85,17 @@ githubScenarios.push(
     { type: 'github_state', params: { status: 'merged', mergeMethod: 'rebase', baseLog: ['Add login tests', 'Add login', 'Update docs', 'Initial'], tree: { 'app.ts': 'version 2', 'login.test.ts': 'test login', 'README.md': 'Login guide' }, localSynced: 'main', localBranchAbsent: 'feature/login' } },
     ['gh pr merge 1 --rebase', ...cleanUp], true),
 );
+
+// Protection rules that change which merges are allowed.
+const linearHistory = twoCommitPR('github-linear-history', '直線の履歴が必須のリポジトリでマージ', 'このリポジトリは保護ルールで直線の履歴を必須にしているので、マージコミットを作る--mergeは拒否されます。承認とCIが揃ったPR #1を、マージコミットを作らない方法で取り込んでください。',
+  { type: 'github_state', params: { status: 'merged', mergeMethod: ['squash', 'rebase'], tree: { 'app.ts': 'version 2', 'login.test.ts': 'test login' } } },
+  ['gh pr merge 1 --squash'], false);
+linearHistory.initialState!.github!.requireLinearHistory = true;
+const staleApproval = exercise('github-stale-approval', '承認後のpushで承認を取り直す', 'PR #1はc2で承認とCI成功を得ています。その後、app.tsをversion 3へ直す必要に気づきました。修正をコミットしてpushしてください。このリポジトリは、実GitHubの初期設定と同じく、新しいpushで承認を取り消しません。そのため古い承認のままでも、CIが通ればマージできてしまいます。マージは取り消せないので、修正後のコミットに承認とCI成功を揃えてからマージしてください。', true,
+  { type: 'github_state', params: { status: 'merged', review: 'approved', checks: 'success', tree: { 'app.ts': 'version 3' } } },
+  ['echo "version 3" > app.ts', 'git add app.ts', 'git commit -m "Fix login"', 'git push origin feature/login', 'gh pr view 1', 'simulate review approve 1', 'simulate ci pass 1', 'gh pr merge 1 --merge']);
+const stalePR = staleApproval.initialState!.github!;
+stalePR.keepStaleApprovals = true;
+stalePR.pullRequests[1].review = { commitId: 'c2', result: 'approved', body: '確認しました' };
+stalePR.pullRequests[1].checks = { commitId: 'c2', status: 'success' };
+githubScenarios.push(linearHistory, staleApproval);

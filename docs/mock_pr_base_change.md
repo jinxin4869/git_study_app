@@ -8,4 +8,4 @@ base変更ではコミット・ローカルの作業内容・ブランチ先端�
 
 出典：[GitHub CLIのgh pr edit](https://cli.github.com/manual/gh_pr_edit)、[GitHubのbase変更](https://docs.github.com/en/pull-requests/how-tos/create-pull-requests/changing-the-base-branch-of-a-pull-request)。実GitHubではレビュー失効・required checks・コメントの扱いは設定や差分にも依存します。このアプリの再確認条件を実サービスの一律の挙動として説明しません。
 
-G04のうちDraftとbase変更・再確認までを部分完了とし、コメントスレッド、CODEOWNERS、保護ルール設定、実ユーザーへのレビュー依頼は残件です。実GitHubへ接続しません。
+G04のうちDraft、base変更・再確認、保護ルールの2つ（直線の履歴の必須・新しいpushで承認を取り消さない設定）までを部分完了とし、コメントスレッド、CODEOWNERS、ほかの保護ルール、実ユーザーへのレビュー依頼は残件です。実GitHubへ接続しません。

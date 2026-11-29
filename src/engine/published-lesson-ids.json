@@ -148,6 +148,8 @@
   "capstone-shared-recovery",
   "github-squash-merge",
   "github-rebase-merge",
+  "github-linear-history",
+  "github-stale-approval",
   "interactive-autosquash",
   "interactive-rebase-onto"
 ]
