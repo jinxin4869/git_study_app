@@ -10,9 +10,10 @@ import { diffLines } from 'diff';
 import { mergeTrees } from './merge-content';
 import { tokenizeCommand, validateCommandOptions, commandHelp, unsupportedArgument } from './command-input';
 import { inspectCommand, READ_ONLY_COMMANDS } from './inspect-commands';
-import { fetchRefs, remoteCommand } from './remote-commands';
+import { answersAt, fetchRefs, remoteCommand } from './remote-commands';
 import { stashCommand } from './stash-commands';
 import { isUnmerged, hasUnmergedPaths, clearUnmergedPaths } from './conflicts';
+import { forgetPending, recordResolutions, reuseResolutions } from './rerere';
 import { newCommitId } from './simulation-ids';
 
 export interface ConflictResolutionSession {
@@ -217,14 +218,17 @@ export class GitEngine {
         return this.init();
       case 'clone': {
         if (args.length !== 1) return { success: false, message: 'このアプリでは git clone <模擬URL> を指定してください。保存先や追加引数には未対応です。' };
-        const name = Object.keys(this.state.remotes).find(remote => this.state.remotes[remote] === args[0]);
+        // A server with known addresses is found by any spelling of them, so clone meets the same connection checks.
+        const name = Object.keys(this.state.remotes).find(remote => this.state.remotes[remote] === args[0] || answersAt(this.state.mockServers[remote] ?? { branches: {}, commits: {} }, args[0]));
         const server = name ? this.state.mockServers[name] : undefined;
         if (!server?.branches.main) return { success: false, message: '模擬環境に登録されたURLを指定してください。' };
         const servers = cloneGitData(this.state.mockServers);
         this.state = this.createInitialState();
         this.state.remotes.origin = args[0];
         this.state.mockServers = dictionary({ ...servers, origin: cloneGitData(server) });
-        fetchRefs(this.state, ['origin']);
+        // A refused connection fails here; execute then restores the state from before the clone.
+        const fetched = fetchRefs(this.state, ['origin']);
+        if (!fetched.success) return { success: false, message: fetched.message };
         this.state.branches.main = server.branches.main;
         this.state.workingDirectory = { ...this.state.commits[server.branches.main].tree };
         this.state.upstreams = { main: 'origin/main' };
@@ -321,6 +325,7 @@ export class GitEngine {
     if (mode !== 'soft') {
       clearUnmergedPaths(this.state);
       delete this.state.pendingMerge;
+      forgetPending(this.state);
     }
 
     return { success: true, message: `HEAD is now at ${commitId.substring(0,7)} ${targetCommit.message}`, newState: this.state };
@@ -339,6 +344,7 @@ export class GitEngine {
       this.state.index = pending.index;
       delete this.state.pendingMerge;
       clearUnmergedPaths(this.state);
+      forgetPending(this.state);
       return { success: true, message: 'Merge aborted.', newState: this.state };
     }
     if (this.state.pendingMerge || this.state.operation || hasUnmergedPaths(this.state)) return { success: false, message: 'Complete or abort the current operation first.' };
@@ -420,7 +426,8 @@ export class GitEngine {
       this.state.pendingMerge = beforeMerge;
       this.state.unmergedPaths = conflictedPaths;
       this.state.index = newIndex; // コンフリクトしていないファイルをステージ
-      return { success: false, message: 'Automatic merge failed; fix conflicts and then commit the result.', newState: this.state };
+      const rerere = reuseResolutions(this.state);
+      return { success: false, message: [...rerere, 'Automatic merge failed; fix conflicts and then commit the result.'].join('\n'), newState: this.state };
     } else {
       // コンフリクトがなければ自動コミット
       this.state.index = newIndex;
@@ -546,7 +553,8 @@ export class GitEngine {
     else this.state.HEAD.value = commitId;
     this.state.index = dictionary();
     delete this.state.pendingMerge;
-    return { success: true, message: `[${this.state.HEAD.value}] ${message}`, newState: this.state };
+    const recorded = recordResolutions(this.state, newTree);
+    return { success: true, message: [`[${this.state.HEAD.value}] ${message}`, ...recorded].join('\n'), newState: this.state };
   }
 
   private configure(args: string[]): CommandResult {
@@ -909,10 +917,13 @@ export class GitEngine {
       const untracked = Object.fromEntries(Object.entries(this.replayUntrackedFiles()).filter(([path]) => headTree(pending.original)[path] === undefined));
       const commits = this.state.commits;
       const reflog = this.state.reflog;
+      // Resolutions recorded by a --continue before the abort stay, like the commits and the reflog.
+      const resolutions = this.state.rerere?.resolutions;
       this.state = cloneGitData(pending.original);
       this.state.workingDirectory = { ...this.state.workingDirectory, ...untracked };
       this.state.commits = { ...commits, ...this.state.commits };
       this.state.reflog = reflog;
+      if (resolutions) this.state.rerere = { resolutions, pending: dictionary() };
       return { success: true, message: `${kind} aborted.`, newState: this.state };
     }
     if (args[0] === '--continue' || args[0] === '--skip') {
@@ -939,20 +950,24 @@ export class GitEngine {
         delete pending.awaiting;
         return this.runReplay();
       }
+      let recorded: string[] = [];
       if (args[0] === '--continue') {
         const tree = indexTree(this.state);
         if (hasUnmergedPaths(this.state) ||
           [...new Set([...Object.keys(tree), ...Object.keys(headTree(this.state))])].filter(path => inSparseScope(this.state, path)).some(path => tree[path] !== this.state.workingDirectory[path])) return { success: false, message: 'Resolve and stage all changes first.' };
         const result = this.commit([...(pending.current.amend ? ['--amend'] : []), '-m', pending.current.message]);
         if (!result.success) return result;
+        recorded = result.message.split('\n').filter(line => line.startsWith('Recorded resolution'));
       } else {
         this.state.workingDirectory = { ...headTree(this.state), ...this.replayUntrackedFiles() };
         this.state.index = dictionary();
         clearUnmergedPaths(this.state);
+        forgetPending(this.state);
       }
       pending.remaining.shift();
       delete pending.current;
-      return this.runReplay();
+      const replayed = this.runReplay();
+      return recorded.length ? { ...replayed, message: [...recorded, replayed.message].join('\n') } : replayed;
     }
     if (pending || this.state.pendingMerge || hasUnmergedPaths(this.state)) return { success: false, message: 'Complete or abort the current operation first.' };
     if (!cleanTrackedFiles(this.state)) return { success: false, message: 'Commit or stash local changes first.' };
@@ -1043,7 +1058,8 @@ export class GitEngine {
       }
       if (result.hasConflict) {
         operation.current = { id: source.id, message, amend };
-        return { success: false, message: `Conflict detected during ${operation.kind}. Resolve files, git add, then git ${operation.kind} --continue; or use --abort.`, newState: this.state };
+        const rerere = reuseResolutions(this.state);
+        return { success: false, message: [...rerere, `Conflict detected during ${operation.kind}. Resolve files, git add, then git ${operation.kind} --continue; or use --abort.`].join('\n'), newState: this.state };
       }
       if (!sameTree(ours.tree, result.tree)) {
         const committed = this.commit([...(amend ? ['--amend'] : []), '-m', message]);

@@ -109,6 +109,7 @@ const matchesGoal = (currentState: GitState, scenario: Scenario, lastCommand?: s
     }
     if (expected.clean && !cleanTrackedFiles(currentState)) return false;
     if (expected.stashCount !== undefined && currentState.stash.length !== expected.stashCount) return false;
+    if (expected.rerereResolutions !== undefined && Object.keys(currentState.rerere?.resolutions ?? {}).length < Number(expected.rerereResolutions)) return false;
     const referenceMaps: Record<string, Record<string, string>> = {
       branches: currentState.branches, remoteBranches: currentState.remoteBranches,
       remotes: currentState.remotes, upstreams: currentState.upstreams ?? {}, config: currentState.config ?? {},
@@ -157,12 +158,13 @@ const matchesGoal = (currentState: GitState, scenario: Scenario, lastCommand?: s
       return name ? currentState.workingDirectory[name] !== undefined : false;
   }
   if (goal.type === 'command_executed') {
-      const command = goal.params?.command as string;
-      if (!command || !lastCommand) return false;
+      // One command, or a list of equivalent forms any of which completes the goal.
+      const commands = [goal.params?.command].flat().filter((item): item is string => typeof item === 'string' && !!item);
+      if (!commands.length || !lastCommand) return false;
       // Tokens, so quoting that leaves the arguments unchanged (grep "TODO" for grep TODO) still matches.
       const words = (text: string) => tokenizeCommand(normalizeCommand(text)).tokens.map(token => token.text);
       const actual = words(lastCommand);
-      return words(command).every((word, index) => actual[index] === word);
+      return commands.some(command => words(command).every((word, index) => actual[index] === word));
   }
   if (goal.type === 'file_staged') {
       const name = goal.params?.name as string;
@@ -223,7 +225,7 @@ const fieldLabels: Record<string, string> = {
   worktrees: 'worktreeのブランチ（nullは削除）', worktreeWorking: 'worktreeの作業ファイル', submodules: 'submoduleの状態',
   head: 'HEADのコミット', branch: '現在のブランチ', message: '最新コミットのメッセージ', parents: '最新コミットの親と順序',
   historyMessages: 'HEADから第一親へ続くメッセージと順序', clean: 'HEAD・index・追跡ファイルに未保存の差がない（未追跡は対象外）',
-  stashCount: 'stashの件数', branches: 'ローカルブランチの参照', remoteBranches: 'リモート追跡参照', remotes: '接続先URL',
+  stashCount: 'stashの件数', rerereResolutions: 'rerereが記録した解決の数（下限）', branches: 'ローカルブランチの参照', remoteBranches: 'リモート追跡参照', remotes: '接続先URL',
   upstreams: 'upstreamの設定', config: 'Git設定', tags: 'タグの参照', serverBranches: '模擬サーバーのブランチ',
   remoteTree: '模擬サーバーのファイル内容', tagMessages: '注釈付きタグのメッセージ', tagBranches: 'タグとブランチの一致',
   serverTagBranches: '公開済みタグとローカルブランチの一致', branchTrees: '各ブランチのコミット内容', missingCommitted: 'コミットから除くファイル',
@@ -259,7 +261,7 @@ export const assessGoal = (state: GitState, scenario: Scenario, lastCommand?: st
     const name = describeValue(params.name ?? '');
     const labels: Record<Scenario['goal']['type'], string> = {
       repo_initialized: 'リポジトリの初期化を成功させる', file_exists: `作業ツリーに ${name} が存在する`,
-      command_executed: `確認操作を成功させる: ${params.command ?? ''}（対応する引数を追加可能）`,
+      command_executed: `確認操作を成功させる: ${[params.command ?? ''].flat().join(' または ')}（対応する引数を追加可能）`,
       file_staged: `${name} のindexとHEADに差がある`, file_modified: `${name} が存在し、HEADと内容が異なる`,
       file_committed: `HEADのコミットに ${name} が存在する`,
       branch_exists: params.check_detached ? 'Detached HEADになっている' : `ブランチ ${name} が存在する${params.checkedOut ? '、かつそのブランチにいる' : ''}`,
