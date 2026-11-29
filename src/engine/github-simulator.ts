@@ -1,5 +1,4 @@
 import { Commit, CommandResult, GitState } from '@/types/git';
-import { cloneGitData } from './git-state';
 import { mergeTrees } from './merge-content';
 import { mergeBase } from './revisions';
 import { newCommitId } from './simulation-ids';
@@ -10,7 +9,7 @@ export function githubCommand(state: GitState, args: string[], simulated: boolea
   const server = state.mockServers.origin;
   const fail = (message: string): CommandResult => ({ success: false, message });
   if (!github || !server) return fail('GitHub模擬演習を選択してください。実際のGitHubには接続しません。');
-  const success = (message: string): CommandResult => ({ success: true, message, newState: cloneGitData(state) });
+  const success = (message: string): CommandResult => ({ success: true, message, newState: state });
   if (!simulated && args[0] !== 'pr') return fail('対応コマンド: gh pr create/view/checks/ready/edit/merge/close');
   const action = simulated ? args[0] : args[1];
   const values = new Map<string, string>();

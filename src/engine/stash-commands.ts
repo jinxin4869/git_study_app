@@ -43,7 +43,7 @@ export function stashCommand(state: GitState, args: string[]): CommandResult {
     const preserved = Object.fromEntries(Object.entries(state.workingDirectory).filter(([path]) => !shouldSave(path)));
     state.index = dictionary();
     state.workingDirectory = { ...head, ...preserved };
-    return { success: true, message: 'Saved changes.', newState: cloneGitData(state) };
+    return { success: true, message: 'Saved changes.', newState: state };
   }
   if (action === 'list') return { success: true, message: [...state.stash].reverse().map((entry, i) => `stash@{${i}}: ${entry.message}`).join('\n') || 'stash list is empty' };
   const rawReference = targets[0] ?? 'stash@{0}';
@@ -54,7 +54,7 @@ export function stashCommand(state: GitState, args: string[]): CommandResult {
   if (!entry) return { success: false, message: 'Stash entry not found.' };
   if (action === 'drop') {
     state.stash.splice(index, 1);
-    return { success: true, message: 'Dropped stash.', newState: cloneGitData(state) };
+    return { success: true, message: 'Dropped stash.', newState: state };
   }
   const original = entry.baseTree ?? head;
   if (action === 'show') {
@@ -71,9 +71,9 @@ export function stashCommand(state: GitState, args: string[]): CommandResult {
   state.workingDirectory = merged.tree;
   if (merged.conflictedPaths.length) {
     state.unmergedPaths = merged.conflictedPaths;
-    return { success: false, message: 'Stash conflict: resolve the files; the stash has been kept.', newState: cloneGitData(state) };
+    return { success: false, message: 'Stash conflict: resolve the files; the stash has been kept.', newState: state };
   }
   state.index = flags.has('--index') ? cloneGitData(Object.fromEntries(Object.entries(entry.index).filter(([path, file]) => file.status === 'deleted' || file.content !== original[path]))) : dictionary();
   if (action === 'pop') state.stash.splice(index, 1);
-  return { success: true, message: 'Applied stash changes.', newState: cloneGitData(state) };
+  return { success: true, message: 'Applied stash changes.', newState: state };
 }

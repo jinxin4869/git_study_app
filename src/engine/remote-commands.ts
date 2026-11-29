@@ -1,5 +1,5 @@
 import { GitState, CommandResult } from '@/types/git';
-import { cleanTrackedFiles, cloneGitData, dictionary } from './git-state';
+import { cleanTrackedFiles, dictionary } from './git-state';
 import { copyHistory, isAncestor } from './revisions';
 import { commandSyntax } from './command-input';
 
@@ -20,7 +20,7 @@ function remote(state: GitState, args: string[]): CommandResult {
     for (const branch of Object.keys(state.remoteBranches)) if (branch.startsWith(name + '/')) delete state.remoteBranches[branch];
     for (const branch of Object.keys(state.upstreams ?? {})) if (state.upstreams![branch].startsWith(name + '/')) delete state.upstreams![branch];
   } else return { success: false, message: 'Supported: remote add/remove/set-url/-v' };
-  return { success: true, message: '', newState: cloneGitData(state) };
+  return { success: true, message: '', newState: state };
 }
 
 function push(state: GitState, args: string[]): CommandResult {
@@ -40,13 +40,13 @@ function push(state: GitState, args: string[]): CommandResult {
     server.tags ??= dictionary();
     if (tags.some(([name, tag]) => server.tags![name] && server.tags![name].commitId !== tag.commitId && !force)) return { success: false, message: 'Remote tag already exists.' };
     for (const [name, tag] of tags) { copyHistory(state.commits, server.commits, tag.commitId); server.tags[name] = { ...tag }; }
-    return { success: true, message: 'Pushed tags to mock remote.', newState: cloneGitData(state) };
+    return { success: true, message: 'Pushed tags to mock remote.', newState: state };
   }
   if (args.includes('--delete')) {
     if (!branch || !server.branches[branch] || (branch === 'main' && state.github)) return { success: false, message: 'Cannot delete this remote branch.' };
     delete server.branches[branch];
     delete state.remoteBranches[`${remoteName}/${branch}`];
-    return { success: true, message: 'Deleted mock remote branch.', newState: cloneGitData(state) };
+    return { success: true, message: 'Deleted mock remote branch.', newState: state };
   }
   if (!branch || !state.branches[branch]) return { success: false, message: 'Specify a valid local branch.' };
   if (state.github && branch === 'main' && (state.github.requireReview || state.github.requireCI)) return { success: false, message: 'Protected branch: use a reviewed PR with passing CI.' };
@@ -59,7 +59,7 @@ function push(state: GitState, args: string[]): CommandResult {
   server.branches[branch] = localId;
   state.remoteBranches[`${remoteName}/${branch}`] = localId;
   if (setUpstream) state.upstreams = { ...state.upstreams, [branch]: `${remoteName}/${branch}` };
-  return { success: true, message: `To ${state.remotes[remoteName]}\n${branch} -> ${branch}`, newState: cloneGitData(state) };
+  return { success: true, message: `To ${state.remotes[remoteName]}\n${branch} -> ${branch}`, newState: state };
 }
 
 /** Also used by clone, which stays in the engine because it replaces the whole state. */
@@ -82,7 +82,7 @@ export function fetchRefs(state: GitState, args: string[]): CommandResult {
       if (name.startsWith(remoteName + '/') && !server.branches[name.slice(remoteName.length + 1)]) delete state.remoteBranches[name];
     }
   }
-  return { success: true, message: 'Fetched remote history; local branches and working files are unchanged.', newState: cloneGitData(state) };
+  return { success: true, message: 'Fetched remote history; local branches and working files are unchanged.', newState: state };
 }
 
 function pull(state: GitState, args: string[], integrate: (ref: string, rebase: boolean) => CommandResult): CommandResult {
@@ -98,10 +98,10 @@ function pull(state: GitState, args: string[], integrate: (ref: string, rebase: 
   if (!fetched.success) return fetched;
   const ref = `${remote}/${target}`;
   const id = state.remoteBranches[ref];
-  if (!id) return { success: false, message: 'Remote branch not found.', newState: cloneGitData(state) };
-  if (args.includes('--ff-only') && !isAncestor(state.commits, state.branches[branch], id) && !isAncestor(state.commits, id, state.branches[branch])) return { success: false, message: 'Not possible to fast-forward.', newState: cloneGitData(state) };
+  if (!id) return { success: false, message: 'Remote branch not found.', newState: state };
+  if (args.includes('--ff-only') && !isAncestor(state.commits, state.branches[branch], id) && !isAncestor(state.commits, id, state.branches[branch])) return { success: false, message: 'Not possible to fast-forward.', newState: state };
   const result = integrate(ref, args.includes('--rebase'));
-  return { ...result, newState: cloneGitData(state) };
+  return { ...result, newState: state };
 }
 
 /**

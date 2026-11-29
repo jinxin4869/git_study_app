@@ -1,7 +1,7 @@
 import { GitState, CommandResult, Commit, FileChange } from '@/types/git';
 import { generateDiff } from '@/utils/diff-utils';
 import { cleanPreview } from './clean-preview';
-import { headTree, indexTree, sameTree, cleanTrackedFiles, inSparseScope, sparseTree, untrackedFiles, dictionary, cloneGitData, normalizeGitData } from './git-state';
+import { headTree, indexTree, sameTree, cleanTrackedFiles, inSparseScope, sparseTree, untrackedFiles, dictionary, cloneGitData, normalizeGitData, parseGitData } from './git-state';
 import { githubCommand } from './github-simulator';
 import { isAncestor, mergeBase, resolveRevision } from './revisions';
 import { advancedCommand } from './advanced-simulator';
@@ -9,7 +9,7 @@ import { isIgnored } from './gitignore';
 import { diffLines } from 'diff';
 import { mergeTrees } from './merge-content';
 import { tokenizeCommand, validateCommandOptions, commandHelp, unsupportedArgument } from './command-input';
-import { inspectCommand } from './inspect-commands';
+import { inspectCommand, READ_ONLY_COMMANDS } from './inspect-commands';
 import { fetchRefs, remoteCommand } from './remote-commands';
 import { stashCommand } from './stash-commands';
 import { isUnmerged, hasUnmergedPaths, clearUnmergedPaths } from './conflicts';
@@ -81,6 +81,7 @@ export class GitEngine {
       return { success: false, message: '競合の状態が変わりました。ファイルを開き直して確認してください。' };
     }
     this.touch(session.path, content);
+    // Public and outside execute, so callers get their own copy rather than the live state.
     return { success: true, message: `Resolved conflict in ${session.path}`, newState: this.getState() };
   }
 
@@ -96,7 +97,16 @@ export class GitEngine {
    * @param command The full command string (e.g., "git commit -m 'msg'")
    */
   public execute(command: string): CommandResult {
-    const previousState = this.getState();
+    // Read-only commands do not change the state (inspect-commands.test.ts runs every form against frozen state in
+    // every lesson), so they skip the
+    // rollback copy, normalisation and change detection that dominate the cost on long histories.
+    if (isReadOnlyCommand(command)) {
+      try { return this.executeCommand(command); }
+      catch { return { success: false, message: '予期しないエラーが起きたため、このコマンドの直前へ戻しました。入力を確認するか演習をリセットしてください。' }; }
+    }
+    // One serialisation serves both the rollback copy and the change check below.
+    const previousJson = JSON.stringify(this.state);
+    const previousState = parseGitData<GitState>(previousJson);
     const previousRevision = this.revision;
     try {
       const previousId = this.resolveHeadCommitId();
@@ -116,7 +126,7 @@ export class GitEngine {
         result.newState = this.getState();
       }
       // Read-only and rejected commands retain decisions; any state change invalidates old drafts.
-      this.revision = previousRevision + (JSON.stringify(previousState) !== JSON.stringify(this.state) ? 1 : 0);
+      this.revision = previousRevision + (previousJson !== JSON.stringify(this.state) ? 1 : 0);
       return result;
     } catch {
       this.state = previousState;
@@ -179,7 +189,7 @@ export class GitEngine {
       const path = parts[1];
       if (!path || parts.length !== 2 || this.state.workingDirectory[path] === undefined) return { success: false, message: 'rm: 一つの存在するファイルを指定してください。' };
       delete this.state.workingDirectory[path];
-      return { success: true, message: '', newState: this.getState() };
+      return { success: true, message: '', newState: this.state };
     }
 
     if (parts[0] !== 'git') {
@@ -215,7 +225,7 @@ export class GitEngine {
         this.state.branches.main = server.branches.main;
         this.state.workingDirectory = { ...this.state.commits[server.branches.main].tree };
         this.state.upstreams = { main: 'origin/main' };
-        return { success: true, message: 'Cloned mock repository.', newState: this.getState() };
+        return { success: true, message: 'Cloned mock repository.', newState: this.state };
       }
       case 'add':
         return this.add(args);
@@ -326,7 +336,7 @@ export class GitEngine {
       this.state.index = pending.index;
       delete this.state.pendingMerge;
       clearUnmergedPaths(this.state);
-      return { success: true, message: 'Merge aborted.', newState: this.getState() };
+      return { success: true, message: 'Merge aborted.', newState: this.state };
     }
     if (this.state.pendingMerge || this.state.operation || hasUnmergedPaths(this.state)) return { success: false, message: 'Complete or abort the current operation first.' };
     if (!cleanTrackedFiles(this.state)) return { success: false, message: 'Commit or stash local changes before merging.' };
@@ -437,7 +447,7 @@ export class GitEngine {
   }
 
   private init(): CommandResult {
-    return { success: true, message: Object.keys(this.state.commits).length ? 'Reinitialized existing Git repository' : 'Initialized empty Git repository', newState: this.getState() };
+    return { success: true, message: Object.keys(this.state.commits).length ? 'Reinitialized existing Git repository' : 'Initialized empty Git repository', newState: this.state };
   }
 
   private add(args: string[]): CommandResult {
@@ -474,7 +484,7 @@ export class GitEngine {
     // Like Git, staging records the user's choice, even when marker text remains.
     // Lesson content requirements decide whether that choice is a correct resolution.
     clearUnmergedPaths(this.state, new Set(visiblePaths));
-    return { success: true, message: '', newState: this.getState() };
+    return { success: true, message: '', newState: this.state };
   }
 
   private commit(args: string[]): CommandResult {
@@ -533,7 +543,7 @@ export class GitEngine {
     else this.state.HEAD.value = commitId;
     this.state.index = dictionary();
     delete this.state.pendingMerge;
-    return { success: true, message: `[${this.state.HEAD.value}] ${message}`, newState: this.getState() };
+    return { success: true, message: `[${this.state.HEAD.value}] ${message}`, newState: this.state };
   }
 
   private configure(args: string[]): CommandResult {
@@ -545,7 +555,7 @@ export class GitEngine {
     if (!key) return { success: false, message: 'git config <key> [value]' };
     if (value === undefined) return this.state.config[key] === undefined ? { success: false, message: 'Setting not found.' } : { success: true, message: this.state.config[key] };
     this.state.config[key] = value;
-    return { success: true, message: '設定をこの模擬リポジトリに保存しました。', newState: this.getState() };
+    return { success: true, message: '設定をこの模擬リポジトリに保存しました。', newState: this.state };
   }
 
   private tag(args: string[]): CommandResult {
@@ -566,14 +576,14 @@ export class GitEngine {
     if (deleting) {
       if (!this.state.tags[targets[0]]) return { success: false, message: 'Tag not found.' };
       delete this.state.tags[targets[0]];
-      return { success: true, message: 'Deleted tag.', newState: this.getState() };
+      return { success: true, message: 'Deleted tag.', newState: this.state };
     }
     const name = targets[0];
     const id = resolveRevision(this.state, targets[1] ?? 'HEAD');
     if (!name || !id || this.state.tags[name]) return { success: false, message: 'Specify a new tag and a valid commit.' };
     if (annotated && !message) return { success: false, message: 'Annotated tags require -m.' };
     this.state.tags[name] = { commitId: id, ...(annotated ? { message } : {}) };
-    return { success: true, message: '', newState: this.getState() };
+    return { success: true, message: '', newState: this.state };
   }
 
   private resolveHeadCommitId(): string | null {
@@ -609,7 +619,7 @@ export class GitEngine {
       if (current === oldName) this.state.HEAD.value = name;
       for (const tree of Object.values(this.state.worktrees ?? {})) if (tree.branch === oldName) tree.branch = name;
       if (this.state.upstreams?.[oldName]) { this.state.upstreams[name] = this.state.upstreams[oldName]; delete this.state.upstreams[oldName]; }
-      return { success: true, message: 'Renamed branch.', newState: this.getState() };
+      return { success: true, message: 'Renamed branch.', newState: this.state };
     }
     if (args[0] === '-d' || args[0] === '-D') {
       const name = args[1];
@@ -620,13 +630,13 @@ export class GitEngine {
       if (args[0] === '-d' && (!mergedInto || !isAncestor(this.state.commits, this.state.branches[name], mergedInto))) return { success: false, message: 'Branch is not fully merged.' };
       delete this.state.branches[name];
       if (this.state.upstreams) delete this.state.upstreams[name];
-      return { success: true, message: 'Deleted branch.', newState: this.getState() };
+      return { success: true, message: 'Deleted branch.', newState: this.state };
     }
     const name = args[0];
     const id = resolveRevision(this.state, args[1] ?? 'HEAD');
     if (!id || name.startsWith('-') || name in this.state.branches) return { success: false, message: 'Specify a new branch and a valid start point.' };
     this.state.branches[name] = id;
-    return { success: true, message: '', newState: this.getState() };
+    return { success: true, message: '', newState: this.state };
   }
 
   private switchBranch(args: string[]): CommandResult {
@@ -765,19 +775,19 @@ export class GitEngine {
     const cursor = chunks.findIndex(chunk => chunk.changed);
     if (cursor < 0) return { success: false, message: 'No changes.' };
     this.state.patchSession = { path, chunks, cursor };
-    return { success: true, message: generateDiff(path, chunks[cursor].before, chunks[cursor].after) + '\nStage this hunk [y,n,q]?', newState: this.getState() };
+    return { success: true, message: generateDiff(path, chunks[cursor].before, chunks[cursor].after) + '\nStage this hunk [y,n,q]?', newState: this.state };
   }
 
   private answerPatch(answer: string): CommandResult {
     const session = this.state.patchSession!;
-    if (answer === 'q') { delete this.state.patchSession; return { success: true, message: '部分ステージングを終了しました。', newState: this.getState() }; }
+    if (answer === 'q') { delete this.state.patchSession; return { success: true, message: '部分ステージングを終了しました。', newState: this.state }; }
     session.chunks[session.cursor].selected = answer === 'y';
     const content = session.chunks.map(chunk => chunk.selected ? chunk.after : chunk.before).join('');
     this.state.index[session.path] = { path: session.path, status: content === headTree(this.state)[session.path] ? 'unmodified' : 'staged', content };
     session.cursor = session.chunks.findIndex(chunk => chunk.changed && chunk.selected === undefined);
-    if (session.cursor < 0) { delete this.state.patchSession; return { success: true, message: '選択した変更だけをステージしました。', newState: this.getState() }; }
+    if (session.cursor < 0) { delete this.state.patchSession; return { success: true, message: '選択した変更だけをステージしました。', newState: this.state }; }
     const chunk = session.chunks[session.cursor];
-    return { success: true, message: generateDiff(session.path, chunk.before, chunk.after) + '\nStage this hunk [y,n,q]?', newState: this.getState() };
+    return { success: true, message: generateDiff(session.path, chunk.before, chunk.after) + '\nStage this hunk [y,n,q]?', newState: this.state };
   }
 
   private restore(args: string[]): CommandResult {
@@ -804,7 +814,7 @@ export class GitEngine {
         else this.state.workingDirectory[path] = source[path];
       }
     }
-    return { success: true, message: '', newState: this.getState() };
+    return { success: true, message: '', newState: this.state };
   }
 
   private fileOperation(command: string, args: string[]): CommandResult {
@@ -822,7 +832,7 @@ export class GitEngine {
     }
     delete this.state.workingDirectory[path];
     this.state.index[path] = { path, status: 'deleted' };
-    return { success: true, message: '', newState: this.getState() };
+    return { success: true, message: '', newState: this.state };
   }
 
   private removeFile(args: string[]): CommandResult {
@@ -857,7 +867,7 @@ export class GitEngine {
     if (!cached) delete this.state.workingDirectory[path];
     this.state.index[path] = { path, status: 'deleted' };
     clearUnmergedPaths(this.state, new Set([path]));
-    return { success: true, message: '', newState: this.getState() };
+    return { success: true, message: '', newState: this.state };
   }
 
   /**
@@ -900,7 +910,7 @@ export class GitEngine {
       this.state.workingDirectory = { ...this.state.workingDirectory, ...untracked };
       this.state.commits = { ...commits, ...this.state.commits };
       this.state.reflog = reflog;
-      return { success: true, message: `${kind} aborted.`, newState: this.getState() };
+      return { success: true, message: `${kind} aborted.`, newState: this.state };
     }
     if (args[0] === '--continue' || args[0] === '--skip') {
       if (!pending || pending.kind !== kind) return { success: false, message: 'No matching operation in progress.' };
@@ -972,7 +982,7 @@ export class GitEngine {
       this.state.branches[this.state.HEAD.value] = target;
       this.state.workingDirectory = { ...this.state.commits[target].tree, ...untracked };
       this.state.index = dictionary();
-      if (remaining.length === 0 && !interactive) return { success: true, message: onto === undefined ? 'Fast-forward.' : 'Successfully rebased.', newState: this.getState() };
+      if (remaining.length === 0 && !interactive) return { success: true, message: onto === undefined ? 'Fast-forward.' : 'Successfully rebased.', newState: this.state };
     } else {
       const resolved = targets.map(arg => resolveRevision(this.state, arg));
       if (resolved.some(id => !id)) return { success: false, message: 'Commit not found.' };
@@ -984,7 +994,7 @@ export class GitEngine {
       this.state.operation.awaiting = 'todo';
       // Subject only, as in real Git: a message body on its own todo line would make --continue reject the todo.
       this.state.operation.todo = todoRows(this.state.commits, remaining, autosquash).map(([action, id]) => `${action} ${id} ${this.state.commits[id].message.split('\n')[0]}`).join('\n');
-      return { success: true, message: 'todoを編集して git rebase --continue を実行してください。reword/editは適用後に一時停止し、commit --amendなどで編集できます。', newState: this.getState() };
+      return { success: true, message: 'todoを編集して git rebase --continue を実行してください。reword/editは適用後に一時停止し、commit --amendなどで編集できます。', newState: this.state };
     }
     return this.runReplay();
   }
@@ -1014,7 +1024,7 @@ export class GitEngine {
       }
       if (result.hasConflict) {
         operation.current = { id: source.id, message, amend };
-        return { success: false, message: `Conflict detected during ${operation.kind}. Resolve files, git add, then git ${operation.kind} --continue; or use --abort.`, newState: this.getState() };
+        return { success: false, message: `Conflict detected during ${operation.kind}. Resolve files, git add, then git ${operation.kind} --continue; or use --abort.`, newState: this.state };
       }
       if (!sameTree(ours.tree, result.tree)) {
         const committed = this.commit([...(amend ? ['--amend'] : []), '-m', message]);
@@ -1023,14 +1033,14 @@ export class GitEngine {
       if (action === 'edit' || action === 'reword') {
         operation.current = { id: source.id, message, committed: true };
         operation.awaiting = action;
-        return { success: true, message: '一時停止しました。commit --amendでメッセージを変更するか、変更をコミットしてからgit rebase --continueを実行してください。', newState: this.getState() };
+        return { success: true, message: '一時停止しました。commit --amendでメッセージを変更するか、変更をコミットしてからgit rebase --continueを実行してください。', newState: this.state };
       }
       operation.remaining.shift();
     }
     const kind = operation.kind;
     delete this.state.operation;
     this.state.index = dictionary();
-    return { success: true, message: kind === 'rebase' ? 'Successfully rebased.' : `Completed ${kind}: ${this.state.commits[this.resolveHeadCommitId()!]?.message}`, newState: this.getState() };
+    return { success: true, message: kind === 'rebase' ? 'Successfully rebased.' : `Completed ${kind}: ${this.state.commits[this.resolveHeadCommitId()!]?.message}`, newState: this.state };
   }
 
   private performThreeWayMerge(base: Commit, ours: Commit, theirs: Commit): { tree: Record<string, string>, hasConflict: boolean, conflictedPaths: string[] } {
@@ -1067,4 +1077,14 @@ function todoRows(commits: GitState['commits'], ids: string[], autosquash: boole
 function squashedMessage(ours: string, source: string): string {
   const body = source.replace(/^(?:(?:squash|fixup)! .*(?:\n|$))+\n*/, '');
   return body ? `${ours}\n\n${body}` : ours;
+}
+
+/** `git status/log/show/diff/blame/reflog`, `git help`, `help` and `ls` only read the state. */
+function isReadOnlyCommand(command: string): boolean {
+  const { tokens, error } = tokenizeCommand(command);
+  if (error) return false;
+  const [first, second, third] = tokens.map(token => token.text);
+  if (tokens.some(token => token.redirect)) return false;
+  if (first === 'help' || first === 'ls') return true;
+  return first === 'git' && (READ_ONLY_COMMANDS.has(second) || second === 'help' || second === '--help' || third === '--help');
 }
