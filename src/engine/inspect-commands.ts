@@ -6,14 +6,14 @@ import { diffLines } from 'diff';
 import { fileStates } from './file-states';
 import { unsupportedArgument } from './command-input';
 
-/** The commits of A..B, oldest first: from B along first parents until a commit reachable from A. */
+/** The commits of A..B, oldest first: from B along first parents until a commit reachable from A. Merges are left out, as range-diff does. */
 function rangeCommits(state: GitState, range: string): string[] | null {
   const match = range.match(/^(.+?)\.\.([^.].*)$/);
   const from = match && resolveRevision(state, match[1]), to = match && resolveRevision(state, match[2]);
   if (!from || !to) return null;
   const picked: string[] = [];
   for (let id: string | undefined = to; id && state.commits[id] && !isAncestor(state.commits, id, from); id = state.commits[id].parents[0]) picked.push(id);
-  return picked.reverse();
+  return picked.filter(id => state.commits[id].parents.length < 2).reverse();
 }
 
 /** A commit's change against its first parent, as diff lines per file: what range-diff compares. */
@@ -47,14 +47,16 @@ function rangeDiff(state: GitState, args: string[]): CommandResult {
     }
   }
   const lines: string[] = [];
+  const difference = (before: string, after: string) => diffLines(before + '\n', after + '\n').flatMap(part => part.added || part.removed
+    ? part.value.replace(/\n$/, '').split('\n').map(line => `    ${part.added ? '+' : '-'}${line}`) : []);
   next.forEach((b, j) => {
     const a = [...pair].find(([, value]) => value === b)?.[0];
     if (!a) { lines.push(`-:  ------- > ${j + 1}:  ${short(b)} ${subject(b)}`); return; }
-    const same = patchOf(state, a) === patchOf(state, b);
-    lines.push(`${old.indexOf(a) + 1}:  ${short(a)} ${same ? '=' : '!'} ${j + 1}:  ${short(b)} ${subject(b)}`);
-    if (!same) for (const part of diffLines(patchOf(state, a) + '\n', patchOf(state, b) + '\n')) {
-      if (part.added || part.removed) lines.push(...part.value.replace(/\n$/, '').split('\n').map(line => `    ${part.added ? '+' : '-'}${line}`));
-    }
+    // The message counts too: a reworded commit with the same change is shown as changed.
+    const sameMessage = state.commits[a].message === state.commits[b].message, samePatch = patchOf(state, a) === patchOf(state, b);
+    lines.push(`${old.indexOf(a) + 1}:  ${short(a)} ${sameMessage && samePatch ? '=' : '!'} ${j + 1}:  ${short(b)} ${subject(b)}`);
+    if (!sameMessage) lines.push('    ## Commit message ##', ...difference(state.commits[a].message, state.commits[b].message));
+    if (!samePatch) lines.push(...difference(patchOf(state, a), patchOf(state, b)));
   });
   old.forEach((a, i) => { if (!pair.has(a)) lines.push(`${i + 1}:  ${short(a)} < -:  ------- ${subject(a)}`); });
   return { success: true, message: lines.join('\n') || '比べるコミットがありません。' };

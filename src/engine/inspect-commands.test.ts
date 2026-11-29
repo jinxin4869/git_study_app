@@ -154,6 +154,24 @@ describe('git range-diff', () => {
     ].join('\n'));
   });
 
+  it('shows a reworded commit as changed, leaves merges out, and accepts both lesson forms', async () => {
+    const { checkGoal } = await import('./goal-checker');
+    const state = engine().getState();
+    state.commits.n2 = { ...state.commits.n2, message: 'Handle an empty input' };
+    state.commits.m1 = { ...state.commits.n3, id: 'm1', message: 'Merge main', parents: ['n3', 'r4'] };
+    state.branches.feature = 'm1';
+    const git = new GitEngine(state);
+    expect(git.execute('git range-diff main feature-old feature').message.split('\n').slice(0, 4)).toEqual([
+      '1:  r2      ! 1:  n2      Handle an empty input',
+      '    ## Commit message ##',
+      '    -Handle empty input',
+      '    +Handle an empty input',
+    ]);
+    expect(git.execute('git range-diff main feature-old feature').message).not.toContain('Merge main');
+    const lesson = scenarios.find(item => item.id === 'history-range-diff')!;
+    for (const command of ['git range-diff main feature-old feature', 'git range-diff main..feature-old main..feature']) expect(checkGoal(engine().getState(), lesson, command), command).toBe(true);
+  });
+
   it('refuses A...B and unknown revisions', () => {
     expect(engine().execute('git range-diff feature-old...feature').success).toBe(false);
     expect(engine().execute('git range-diff main nothing feature').success).toBe(false);

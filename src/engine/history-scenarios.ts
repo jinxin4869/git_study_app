@@ -62,7 +62,7 @@ export const historyScenarios: Scenario[] = [
   lesson('history-range-diff', 'rebaseの前後をrange-diffで比べる', 'featureをmainの最新へrebaseし直し、rebase前の履歴をfeature-oldとして残しました。mainから見た2つの系列を比べ、同じ変更のまま移ったコミットと、内容が変わったコミットを確かめてください。', {
     commits: { r1: rdBase, r2: rdOld1, r3: rdOld2, r4: rdDocs, n2: rdNew1, n3: rdNew2 }, branches: { main: 'r4', feature: 'n3', 'feature-old': 'r3' },
     HEAD: { type: 'branch', value: 'feature' }, workingDirectory: rdNew2.tree
-  }, { type: 'command_executed', params: { command: 'range-diff main feature-old feature' } }, ['git range-diff main feature-old feature']),
+  }, { type: 'command_executed', params: { command: ['range-diff main feature-old feature', 'range-diff main..feature-old main..feature'] } }, ['git range-diff main feature-old feature']),
   lesson('history-revert', '共有済みの変更を取り消す', 'Featureコミットc2をrevertしてください。後から追加した文書は残し、履歴を削除しません。', {
     commits: { c1, c2, c3, c4: { ...c3, id: 'c4', parents: ['c2'], tree: { 'app.ts': 'version 2', 'README.md': 'Documentation' } } },
     branches: { main: 'c4', feature: 'c2' }, workingDirectory: { 'app.ts': 'version 2', 'README.md': 'Documentation' }

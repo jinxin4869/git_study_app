@@ -158,12 +158,13 @@ const matchesGoal = (currentState: GitState, scenario: Scenario, lastCommand?: s
       return name ? currentState.workingDirectory[name] !== undefined : false;
   }
   if (goal.type === 'command_executed') {
-      const command = goal.params?.command as string;
-      if (!command || !lastCommand) return false;
+      // One command, or a list of equivalent forms any of which completes the goal.
+      const commands = [goal.params?.command].flat().filter((item): item is string => typeof item === 'string' && !!item);
+      if (!commands.length || !lastCommand) return false;
       // Tokens, so quoting that leaves the arguments unchanged (grep "TODO" for grep TODO) still matches.
       const words = (text: string) => tokenizeCommand(normalizeCommand(text)).tokens.map(token => token.text);
       const actual = words(lastCommand);
-      return words(command).every((word, index) => actual[index] === word);
+      return commands.some(command => words(command).every((word, index) => actual[index] === word));
   }
   if (goal.type === 'file_staged') {
       const name = goal.params?.name as string;
@@ -260,7 +261,7 @@ export const assessGoal = (state: GitState, scenario: Scenario, lastCommand?: st
     const name = describeValue(params.name ?? '');
     const labels: Record<Scenario['goal']['type'], string> = {
       repo_initialized: 'リポジトリの初期化を成功させる', file_exists: `作業ツリーに ${name} が存在する`,
-      command_executed: `確認操作を成功させる: ${params.command ?? ''}（対応する引数を追加可能）`,
+      command_executed: `確認操作を成功させる: ${[params.command ?? ''].flat().join(' または ')}（対応する引数を追加可能）`,
       file_staged: `${name} のindexとHEADに差がある`, file_modified: `${name} が存在し、HEADと内容が異なる`,
       file_committed: `HEADのコミットに ${name} が存在する`,
       branch_exists: params.check_detached ? 'Detached HEADになっている' : `ブランチ ${name} が存在する${params.checkedOut ? '、かつそのブランチにいる' : ''}`,
