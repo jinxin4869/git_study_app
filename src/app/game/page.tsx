@@ -333,7 +333,7 @@ function LearningSession() {
     }
   };
   const deleteRecords = () => {
-    const id = deleteScope === 'current' ? currentScenario?.id : undefined;
+    const id = deleteScope === 'current' ? currentScenario?.id ?? null : undefined;
     const error = storeRef.current?.clear(id) ?? (storeRef.current ? null : '保存領域にアクセスできません。');
     if (error) {
       setSaveError(error);
@@ -347,13 +347,14 @@ function LearningSession() {
       setHintUsage(previous => { const next = new Map(previous); next.delete(id); return next; });
       setCompletedIds(previous => { const next = new Set(previous); next.delete(id); return next; });
       setCompletionDetails(previous => { const next = new Map(previous); next.delete(id); return next; });
-    } else {
+    } else if (id === undefined) {
       pendingCompletions.current.clear();
       pendingHints.current.clear();
       setCompletedIds(new Set()); setCompletionDetails(new Map()); setHintUsage(new Map());
       const url = new URL(window.location.href); url.searchParams.delete('lesson'); window.history.replaceState(null,'',url);
     }
-    setSaveError('');
+    // Unsaved completions or hints still need the retry banner; deleting a checkpoint does not save them.
+    if (!pendingCompletions.current.size && !pendingHints.current.size) setSaveError('');
     setDeleteScope(null);
     notify('保存記録を削除しました。現在のGit状態はそのままです。');
     commandRef.current?.focus();
@@ -548,11 +549,11 @@ function LearningSession() {
           <p className="text-gray-300 mb-2">このブラウザに完了日時・ヒント利用・最後の演習とコース・検索を保存します。通常の再読み込みは演習の初期状態から再開します。「途中状態・バックアップ」で保存したGitと端末履歴は、再開ボタンで復元できます。</p>
           <p className="text-gray-300 mb-2">演習のリセットは保存記録を消しません。別タブの完了・削除は一覧に反映します。別タブの演習選択で現在の演習は切り替わりません。</p>
           <div className="flex flex-wrap gap-2">
-            <button tabIndex={0} disabled={!currentScenario} onClick={() => setDeleteScope('current')} className="min-h-11 px-2 border border-gray-600 rounded disabled:opacity-50">この演習の保存記録を削除</button>
+            <button tabIndex={0} onClick={() => setDeleteScope('current')} className="min-h-11 px-2 border border-gray-600 rounded">{currentScenario ? 'この演習の保存記録を削除' : '自由練習の途中保存を削除'}</button>
             <button tabIndex={0} onClick={() => setDeleteScope('all')} className="min-h-11 px-2 border border-gray-600 rounded">すべての保存記録を削除</button>
           </div>
           {deleteScope ? <div className="mt-2">
-            <p>{deleteScope === 'all' ? 'すべての完了・ヒント・演習選択・保存した途中状態' : '現在の演習の完了・ヒント・保存した途中状態'}の記録を削除します。現在のGit状態は変わりません。</p>
+            <p>{deleteScope === 'all' ? 'すべての完了・ヒント・演習選択・保存した途中状態' : currentScenario ? '現在の演習の完了・ヒント・保存した途中状態' : '自由練習の保存した途中状態'}の記録を削除します。現在のGit状態は変わりません。</p>
             <button tabIndex={0} onClick={deleteRecords} className="min-h-11 px-3 text-red-300">削除する</button>
             <button tabIndex={0} onClick={() => { setDeleteScope(null); commandRef.current?.focus(); }} className="min-h-11 px-3">キャンセル</button>
           </div> : null}
