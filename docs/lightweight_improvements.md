@@ -66,7 +66,7 @@
 | G04 / 一部完了 | Draftと準備完了・マージ拒否、base変更・再確認、保護ルール（直線の履歴・古い承認の扱い・会話の解決・コードオーナーのレビュー。[#82](https://github.com/jinxin4869/git_study_app/pull/82)・[#85](https://github.com/jinxin4869/git_study_app/pull/85)・[#86](https://github.com/jinxin4869/git_study_app/pull/86)）、レビューのスレッド、CODEOWNERS | 実ユーザーへのレビュー依頼、ほかの保護ルール（署名の必須・デプロイの成功の必須など）、スレッドを差分の行に限ること |
 | E06/T09 / 一部完了 | 計測、基本/高度な操作列、保存境界、全公開教材の整合性検査 | 未検証分岐を評価し、具体的な不具合・新操作に応じて追加。今回追加済みのworktree/bisect/sparse/部分stage/todo検証を未着手には戻さない |
 | O01/O02 / 一部完了 | Node上の合成履歴の計測基盤、ブラウザでの端末出力の計測（[#57](https://github.com/jinxin4869/git_study_app/pull/57)）、グラフの描画のブラウザ計測と描き直しの省略（[#80](https://github.com/jinxin4869/git_study_app/pull/80)） | 実機・長時間の利用、1,000コミットを超える履歴 |
-| D06 / 一部完了 | 名義確認、資産/依存の棚卸しと出典・本文・hash記録 | 9種の固定版の独立したライセンス本文を未確保（扱いは[#78](https://github.com/jinxin4869/git_study_app/issues/78)で決める）。native binaryを再配布する場合の条件確認。全配布形態の許諾確認完了ではない |
+| D06 / 一部完了 | 名義確認、資産/依存の棚卸しと出典・本文・hash記録 | 9種の固定版の独立したライセンス本文は確保しない（[#78](https://github.com/jinxin4869/git_study_app/issues/78)で判断。8種は開発時だけで配布物に入らず、残る`client-only`がブラウザに届けるのは空のファイルのため）。native binaryを再配布する場合の条件確認。全配布形態の許諾確認完了ではない |
 | O03 / 一部完了 | ブラウザでの計測と判断（[#57](https://github.com/jinxin4869/git_study_app/pull/57)）、端末の行の一覧のメモ化（[#66](https://github.com/jinxin4869/git_study_app/pull/66)）、上限を超えたときの途中保存の案内（[#59](https://github.com/jinxin4869/git_study_app/pull/59)）、上限で切らない判断（[#56](https://github.com/jinxin4869/git_study_app/issues/56)） | 10,000行を超える長さは未計測（途中保存で再現できない） |
 
 ## 未着手・保留／対象外の主な候補
@@ -78,7 +78,7 @@
 | E04 / 保留 | index表現の全面統一。E08/O03の前提にせず、具体的な不具合・保守上の必要性が見つかった部分を検討 |
 | A02/A09等の実機確認 / 一部を自動化 | ブラウザで再現できる範囲はE2Eで確かめる（[#84](https://github.com/jinxin4869/git_study_app/pull/84)）。実際のIME・ソフトキーボードの重なり方・読み上げソフト・実機のSafariは未確認で、手順と結果票だけがある |
 | P08/O08/O09等 / 保留 | アカウント・クラウド同期・外部計測・PWA等は利用目的が具体化した時に再検討 |
-| 判断待ち（Issue） | ライセンス本文がない9種の扱い（[#78](https://github.com/jinxin4869/git_study_app/issues/78)）。途中保存と端末出力は上限で切らないと決めた（[#56](https://github.com/jinxin4869/git_study_app/issues/56)） |
+| 判断済み（Issue） | ライセンス本文がない9種は今の記録のままにする（[#78](https://github.com/jinxin4869/git_study_app/issues/78)）。途中保存と端末出力は上限で切らない（[#56](https://github.com/jinxin4869/git_study_app/issues/56)） |
 
 上記は主な残件です。全候補と過去の対応根拠は[ロードマップ](remaining_work_roadmap.md)に保持します。
 
