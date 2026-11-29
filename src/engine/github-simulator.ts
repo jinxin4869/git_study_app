@@ -62,7 +62,9 @@ export function githubCommand(state: GitState, args: string[], simulated: boolea
     }
     return fail('模擬操作: simulate ci pass|fail [番号] / simulate review approve|request-changes [番号] --body "コメント"');
   }
-  if (action === 'view') return success(`#${pr.number} ${pr.title}\n${pr.body}\n${pr.head} → ${pr.base}\n状態: ${pr.status}${pr.mergeMethod && pr.mergeMethod !== 'merge' ? `（${pr.mergeMethod}）` : ''}${pr.draft ? ' (Draft・下書き)' : ''}\nレビュー: ${pr.review?.commitId === latest ? pr.review.result : pr.review && github.keepStaleApprovals ? `${pr.review.result}（古いコミット${pr.review.commitId}へのレビュー）` : '承認待ち'}\nCI: ${pr.checks?.commitId === latest ? pr.checks.status : '実行待ち'}`);
+  // The repository's protection rules, so a learner can see why a merge is allowed or refused.
+  const rules = [github.requireReview && 'レビュー必須', github.requireCI && 'CI必須', github.requireReview && (github.keepStaleApprovals ? '新しいpushでも古い承認を残す' : '新しいpushで古い承認を取り消す'), github.requireLinearHistory && '直線の履歴が必須'].filter(Boolean);
+  if (action === 'view') return success(`#${pr.number} ${pr.title}\n${pr.body}\n${pr.head} → ${pr.base}\n状態: ${pr.status}${pr.mergeMethod && pr.mergeMethod !== 'merge' ? `（${pr.mergeMethod}）` : ''}${pr.draft ? ' (Draft・下書き)' : ''}\nレビュー: ${pr.review?.commitId === latest ? pr.review.result : pr.review && github.keepStaleApprovals ? `${pr.review.result}（古いコミット${pr.review.commitId}へのレビュー）` : '承認待ち'}\nCI: ${pr.checks?.commitId === latest ? pr.checks.status : '実行待ち'}\n保護ルール: ${rules.join('・') || 'なし'}`);
   if (action === 'checks') return success(`CI: ${pr.checks?.commitId === latest ? pr.checks.status : 'pending'} (${latest})`);
   if (pr.status !== 'open') return fail('PRは開いていません。');
   if (action === 'edit') {

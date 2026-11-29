@@ -202,3 +202,12 @@ describe('protection rules', () => {
     expect(dismissed.execute('gh pr merge 1 --merge')).toMatchObject({ success: false, message: '最新コミットへの承認が必要です。' });
   });
 });
+
+describe('gh pr view shows the protection rules', () => {
+  const view = (id: string) => new GitEngine(githubScenarios.find(s => s.id === id)!.initialState).execute('gh pr view 1').message.split('\n').at(-1);
+  it('names each rule of the lesson repository', () => {
+    expect(view('github-merge')).toBe('保護ルール: レビュー必須・CI必須・新しいpushで古い承認を取り消す');
+    expect(view('github-stale-approval')).toBe('保護ルール: レビュー必須・CI必須・新しいpushでも古い承認を残す');
+    expect(view('github-linear-history')).toBe('保護ルール: レビュー必須・CI必須・新しいpushで古い承認を取り消す・直線の履歴が必須');
+  });
+});
