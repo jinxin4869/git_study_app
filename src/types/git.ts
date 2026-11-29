@@ -101,6 +101,8 @@ export interface GitState {
     branches: Record<string, string>;
     commits: Record<string, Commit>;
     tags?: Record<string, { commitId: string; message?: string }>;
+    /** Addresses the server answers at; without it any URL reaches the server. HTTPS with a password can be refused, as on GitHub. */
+    connection?: { urls: string[]; httpsPassword?: 'rejected' };
   }>;
 }
 

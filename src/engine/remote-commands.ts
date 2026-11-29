@@ -23,6 +23,19 @@ function remote(state: GitState, args: string[]): CommandResult {
   return { success: true, message: '', newState: state };
 }
 
+/** Why the remote cannot be reached at its URL, with Git's and GitHub's own wording first; null when it can. */
+function connectionError(state: GitState, remoteName: string): string | null {
+  const connection = state.mockServers[remoteName]?.connection;
+  const url = state.remotes[remoteName];
+  if (!connection || url === undefined) return null;
+  const ssh = !url.startsWith('https://');
+  if (!connection.urls.includes(url)) return ssh
+    ? 'ERROR: Repository not found.\nfatal: Could not read from remote repository.\n（説明）URLの打ち間違いか、アクセス権のないリポジトリです。git remote -vでURLを確かめてください。'
+    : `remote: Repository not found.\nfatal: repository '${url}' not found\n（説明）URLの打ち間違いか、アクセス権のないリポジトリです。git remote -vでURLを確かめてください。`;
+  if (!ssh && connection.httpsPassword === 'rejected') return `remote: Support for password authentication was removed on August 13, 2021.\nfatal: Authentication failed for '${url}'\n（説明）GitHubはHTTPSでのパスワード認証を受け付けません。トークンか資格情報マネージャーを使うか、SSHのURLへ切り替えます。`;
+  return null;
+}
+
 function push(state: GitState, args: string[]): CommandResult {
   if (args.filter(arg => !arg.startsWith('-')).length > 2 || args.includes('--') || (args.includes('--delete') && args.includes('--tags'))) return { success: false, message: 'このアプリは git push [対応オプション] [接続先] [一つのブランチまたはタグ] に対応しています。複数の対象や削除と全タグ送信の併用は実行しません。' };
   const setUpstream = args.includes('-u') || args.includes('--set-upstream');
@@ -35,6 +48,8 @@ function push(state: GitState, args: string[]): CommandResult {
   const branch = positional[1] ?? (tracking ? tracking.slice(1).join('/') : current);
   const server = state.mockServers[remoteName];
   if (!server || !state.remotes[remoteName]) return { success: false, message: `Unknown remote: ${remoteName}` };
+  const unreachable = connectionError(state, remoteName);
+  if (unreachable) return { success: false, message: unreachable };
   if (args.includes('--tags') || (branch && state.tags?.[branch] && !state.branches[branch])) {
     const tags = args.includes('--tags') ? Object.entries(state.tags ?? {}) : [[branch!, state.tags![branch!]]] as [string, { commitId: string; message?: string }][];
     server.tags ??= dictionary();
@@ -68,6 +83,8 @@ export function fetchRefs(state: GitState, args: string[]): CommandResult {
   const remoteName = args.find(arg => !arg.startsWith('-')) ?? 'origin';
   const server = state.mockServers[remoteName];
   if (!server || !state.remotes[remoteName]) return { success: false, message: `Unknown remote: ${remoteName}` };
+  const unreachable = connectionError(state, remoteName);
+  if (unreachable) return { success: false, message: unreachable };
   for (const [branch, id] of Object.entries(server.branches)) {
     copyHistory(server.commits, state.commits, id);
     state.remoteBranches[`${remoteName}/${branch}`] = id;
