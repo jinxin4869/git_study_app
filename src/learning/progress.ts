@@ -2,8 +2,11 @@
 export const PROGRESS_PREFIX = 'git-learning:v1:';
 export const SELECTION_KEY = `${PROGRESS_PREFIX}selection`;
 export interface Selection { lastId: string | null; category: string; search: string }
+/** Facts about the latest completion, stored as optional fields of the version 1 record; older versions ignore them. */
+export interface CompletionDetails { hintLevel?: number; durationMs?: number }
 export interface ProgressSnapshot extends Selection {
   completed: Map<string, number>;
+  details: Map<string, CompletionDetails>;
   hints: Map<string, number>;
   unreadableCompletions: Set<string>;
   warnings: string[];
@@ -11,11 +14,28 @@ export interface ProgressSnapshot extends Selection {
 type StoragePort = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>;
 const emptySelection: Selection = { lastId: null, category: 'all', search: '' };
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
+/** Invalid optional fields are dropped rather than failing the completion they belong to. */
+function completionDetails(data: Record<string, unknown>): CompletionDetails {
+  const { hintLevel, durationMs } = data;
+  return {
+    ...(Number.isInteger(hintLevel) && Number(hintLevel) >= 0 && Number(hintLevel) <= 4 ? { hintLevel: Number(hintLevel) } : {}),
+    ...(Number.isSafeInteger(durationMs) && Number(durationMs) >= 0 ? { durationMs: Number(durationMs) } : {}),
+  };
+}
+export function formatDuration(ms: number): string {
+  const seconds = Math.round(ms / 1000);
+  return seconds < 60 ? `${seconds}秒` : `${Math.floor(seconds / 60)}分${seconds % 60}秒`;
+}
 class StorageReadError extends Error {}
 
 /** Retain known records only when storage could not be read, never after a verified deletion. */
 export function completedFromSnapshot(snapshot: ProgressSnapshot, previous: ReadonlySet<string>, unsaved: Iterable<string>): Set<string> {
   return new Set([...snapshot.completed.keys(), ...[...previous].filter(id => snapshot.unreadableCompletions.has(id)), ...unsaved]);
+}
+
+/** Same retention rule as completions: keep what this screen knows while a record cannot be read. */
+export function detailsFromSnapshot(snapshot: ProgressSnapshot, previous: ReadonlyMap<string, CompletionDetails>, unsaved: ReadonlyMap<string, { details: CompletionDetails }>): Map<string, CompletionDetails> {
+  return new Map([...[...previous].filter(([id]) => snapshot.unreadableCompletions.has(id)), ...snapshot.details, ...[...unsaved].map(([id, entry]) => [id, entry.details] as const)]);
 }
 
 export class ProgressStore {
@@ -32,7 +52,7 @@ export class ProgressStore {
     return value;
   }
   snapshot(): ProgressSnapshot {
-    const snapshot: ProgressSnapshot = { ...emptySelection, completed: new Map(), hints: new Map(), unreadableCompletions: new Set(), warnings: [] };
+    const snapshot: ProgressSnapshot = { ...emptySelection, completed: new Map(), details: new Map(), hints: new Map(), unreadableCompletions: new Set(), warnings: [] };
     const safely = (read: () => void, completionId?: string) => {
       try { read(); } catch (error) {
         if (error instanceof StorageReadError) {
@@ -55,6 +75,8 @@ export class ProgressStore {
         if (!data) return;
         if (data.id !== id || typeof data.completedAt !== 'number' || !Number.isSafeInteger(data.completedAt) || data.completedAt < 0) throw new Error('Invalid completion');
         snapshot.completed.set(id, data.completedAt);
+        const details = completionDetails(data);
+        if (Object.keys(details).length) snapshot.details.set(id, details);
       }, id);
       safely(() => {
         const data = this.read(`${PROGRESS_PREFIX}hint:${id}`);
@@ -85,10 +107,10 @@ export class ProgressStore {
     if ((selection.lastId !== null && !this.ids.has(selection.lastId)) || (selection.category !== 'all' && !this.categories.has(selection.category)) || selection.search.length > 512) return '演習選択の保存内容が無効です。';
     return this.write(SELECTION_KEY, { ...selection });
   }
-  complete(id: string, completedAt = Date.now()): string | null {
+  complete(id: string, completedAt = Date.now(), details: CompletionDetails = {}): string | null {
     if (!this.ids.has(id) || !Number.isSafeInteger(completedAt) || completedAt < 0) return '完了記録が無効です。';
     // One key per exercise: simultaneous completions in other tabs never overwrite each other.
-    return this.write(`${PROGRESS_PREFIX}complete:${id}`, { id, completedAt });
+    return this.write(`${PROGRESS_PREFIX}complete:${id}`, { id, completedAt, ...completionDetails({ ...details }) });
   }
   reveal(id: string, level: number): string | null {
     if (!this.ids.has(id) || !Number.isInteger(level) || level < 1 || level > 4) return 'ヒント記録が無効です。';

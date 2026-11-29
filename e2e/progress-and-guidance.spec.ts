@@ -230,3 +230,26 @@ test('resetting free practice clears Git, draft input and history without erasin
   await expect(page.getByRole('button', { name: 'scratch.txtを開く' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Level 1-3/ })).toContainText('完了済み');
 });
+
+test('a completion that used hints lands in the review filter and a clean retry records its own time', async ({ page }) => {
+  await page.goto('/game'); await choose(page, 'Level 1-3');
+  await page.getByRole('button', { name: 'ヒント 1: 考え方を開く' }).click();
+  await run(page, 'git status');
+  await expect(page.getByText('演習を達成しました！', { exact: true })).toBeVisible();
+  await expect(page.getByText(/記録した所要時間: \d+秒/)).toBeVisible();
+  const record = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!), `${prefix}complete:level-1-3`);
+  expect(record).toMatchObject({ version: 1, id: 'level-1-3', hintLevel: 1 });
+  expect(Number.isSafeInteger(record.durationMs)).toBe(true);
+  await page.getByLabel('完了状態').selectOption('hinted');
+  await expect(page.getByRole('button', { name: /Level 1-3/ })).toContainText('ヒント1段階');
+  await page.getByRole('button', { name: '現在の演習を最初からやり直す' }).click();
+  await run(page, 'git status');
+  await expect(page.getByText('演習を達成しました！', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Level 1-3/ })).toHaveCount(0);
+  await page.getByLabel('完了状態').selectOption('unaided');
+  await expect(page.getByRole('button', { name: /Level 1-3/ })).toBeVisible();
+  await page.reload();
+  await page.getByLabel('完了状態').selectOption('completed');
+  await expect(page.getByRole('button', { name: /Level 1-3/ })).toContainText(/完了済み・前回\d+秒/);
+  await expect(page.getByRole('button', { name: /Level 1-3/ })).not.toContainText('ヒント');
+});

@@ -32,7 +32,7 @@
 | キー | 内容 | 検証 |
 | --- | --- | --- |
 | `git-learning:v1:selection` | `version`, `lastId`, `category`, `search` | 既知IDまたはnull、既知コースまたはall、検索512文字以内 |
-| `git-learning:v1:complete:<id>` | `version`, `id`, `completedAt` | 既知ID一致、非負の安全な整数日時（ms） |
+| `git-learning:v1:complete:<id>` | `version`, `id`, `completedAt`。任意で`hintLevel`（その完了で開いたヒントの段階0〜4）、`durationMs`（演習を開いてから達成までのms） | 既知ID一致、非負の安全な整数日時（ms）。任意項目が不正な場合は、完了を残してその項目だけを無視する。旧版は任意項目を読み飛ばすため、versionは1のまま |
 | `git-learning:v1:hint:<id>` | `version`, `id`, `level` | 既知ID一致、整数1〜4。再挑戦では既存の利用段階を最大値として保持 |
 
 各JSONは10,000文字以下のオブジェクトであることを確認する。パス・GitStateを保存データから構築しない。無効IDは未選択にし、破損JSONや不正な完了/ヒントレコードは無視して警告する。未知コースはallへ、不正な検索値は空文字へ戻す。未対応のversionは画面で警告し、更新操作で勝手に上書きしない。未知IDの演習別記録は採用せず、全削除時はアプリのprefix内の未知キーも削除する。他アプリのキーは削除しない。

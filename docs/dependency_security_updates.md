@@ -187,6 +187,8 @@ ESLint 10（[#40](https://github.com/jinxin4869/git_study_app/pull/40)）は見�
 
 画面の差分表示では、`--- a/<file>`・`+++ b/<file>`の末尾に付いていたタブが出なくなります。実Gitの`git diff`と同じ形です。行単位のmergeと実Gitの比較テストを含む単体テストに変化はありません。
 
+diff 9は型定義を同梱しているので、使われていなかった`@types/diff`を依存とライセンスの目録から外しました。あわせて、公開する一覧表（`public/licenses/README.md`）の直接依存の版が[#47](https://github.com/jinxin4869/git_study_app/pull/47)の更新前のままだったので、目録の更新で表もそろえ、`licenses:check`でずれを検出するようにしました。
+
 ## framer-motion 14.7.1（2026-11-28 JST）
 
 [#39](https://github.com/jinxin4869/git_study_app/pull/39)と同じく、framer-motionを12.23.24から14.7.1へ上げました。このアプリが使うのは`motion`と`useReducedMotion`だけです（トップページ、学習画面、コミットグラフ）。13.0は任意依存の`@emotion/is-prop-valid`を外し、14.0は13.0〜13.4との互換のために残していた内部APIを外しました。どちらもこのアプリでは使っていません。React 19はpeerの範囲内です。
