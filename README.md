@@ -104,6 +104,7 @@ PR #6マージ後（2026-10-03〜04）の追加修正と、当時の制約は [�
 
 -   Node.js 22.12以上の22系、24系、または26以上（Vitest 5のテストを含む）。CIと同じ22系の最新パッチを推奨します。
 -   npm, yarn, pnpm, または bun
+-   ブラウザ：Chrome・Edge・Firefox 111以上、Safari 16.4以上（Next.js 16の対応範囲）
 
 依存関係の更新履歴と監査結果は[依存関係のセキュリティ更新](docs/dependency_security_updates.md)を参照してください。
 
@@ -207,7 +208,7 @@ GitHub ActionsではmainへのpushとPRごとに、lint・型チェック・ユ�
 
 ## 技術スタック
 
--   **Framework**: Next.js 15 (App Router)
+-   **Framework**: Next.js 16 (App Router、ビルドはTurbopack)
 -   **Language**: TypeScript
 -   **Styling**: Tailwind CSS
 -   **Icons**: Lucide React
