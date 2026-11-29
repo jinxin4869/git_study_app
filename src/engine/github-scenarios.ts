@@ -91,7 +91,7 @@ const linearHistory = twoCommitPR('github-linear-history', '直線の履歴が�
   { type: 'github_state', params: { status: 'merged', mergeMethod: ['squash', 'rebase'], tree: { 'app.ts': 'version 2', 'login.test.ts': 'test login' } } },
   ['gh pr merge 1 --squash'], false);
 linearHistory.initialState!.github!.requireLinearHistory = true;
-const staleApproval = exercise('github-stale-approval', '承認後のpushで承認を取り直す', 'PR #1はc2で承認とCI成功を得ています。その後、app.tsをversion 3へ直す必要に気づきました。修正をコミットしてpushしてください。このリポジトリは新しいpushで承認を取り消さない設定なので、古い承認のままでも、CIが通ればマージできてしまいます。修正後のコミットに承認とCI成功を揃えてからマージしてください。', true,
+const staleApproval = exercise('github-stale-approval', '承認後のpushで承認を取り直す', 'PR #1はc2で承認とCI成功を得ています。その後、app.tsをversion 3へ直す必要に気づきました。修正をコミットしてpushしてください。このリポジトリは、実GitHubの初期設定と同じく、新しいpushで承認を取り消しません。そのため古い承認のままでも、CIが通ればマージできてしまいます。マージは取り消せないので、修正後のコミットに承認とCI成功を揃えてからマージしてください。', true,
   { type: 'github_state', params: { status: 'merged', review: 'approved', checks: 'success', tree: { 'app.ts': 'version 3' } } },
   ['echo "version 3" > app.ts', 'git add app.ts', 'git commit -m "Fix login"', 'git push origin feature/login', 'gh pr view 1', 'simulate review approve 1', 'simulate ci pass 1', 'gh pr merge 1 --merge']);
 const stalePR = staleApproval.initialState!.github!;

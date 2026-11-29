@@ -116,7 +116,7 @@ export function githubCommand(state: GitState, args: string[], simulated: boolea
     const replay: Commit[] = [];
     for (let id = latest; id !== common; id = server.commits[id].parents[0]) {
       const commit = server.commits[id];
-      if (!commit || commit.parents.length !== 1) return fail('マージコミットを含むPRは、この模擬環境ではrebase mergeできません。--mergeか--squashを使ってください。');
+      if (!commit || commit.parents.length !== 1) return fail(`マージコミットを含むPRは、この模擬環境ではrebase mergeできません。${github.requireLinearHistory ? '--squash' : '--mergeか--squash'}を使ってください。`);
       replay.unshift(commit);
     }
     const trees: Record<string, string>[] = [];
