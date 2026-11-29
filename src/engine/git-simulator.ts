@@ -189,10 +189,10 @@ export class GitEngine {
     const optionError = validateCommandOptions(cmd, args);
     if (optionError) return { success: false, message: optionError };
     if (cmd === 'init' && args.length) return { success: false, message: 'このアプリは引数なしのgit initに対応しています。' };
-    const inspected = inspectCommand(this.state, cmd, args);
-    if (inspected) return inspected;
     const advanced = advancedCommand(this.state, cmd, args);
     if (advanced) return advanced;
+    const inspected = inspectCommand(this.state, cmd, args);
+    if (inspected) return inspected;
 
     switch (cmd) {
       case 'init':
