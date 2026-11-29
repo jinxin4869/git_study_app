@@ -5,7 +5,8 @@ import { arch, cpus, platform } from 'node:os';
 
 // Terminal sizes to compare. 10,000 is the most output a checkpoint accepts (session-store.ts).
 const LINES = [100, 1000, 5000, 10000];
-const WARMUP = 3;
+// Even, so the alternating keystroke values never repeat the previous one (a repeat fires no onChange).
+const WARMUP = 4;
 const SAMPLES = 20;
 const KEY = 'git-learning:v1:session:free';
 // CPU_THROTTLE=4 approximates a slower phone or laptop through Chromium's CPU throttling.
@@ -37,6 +38,10 @@ const measureCommand = (command: string) => (async (value: string) => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
   input.dispatchEvent(new Event('input', { bubbles: true }));
   await frame();
+  const viewport = document.querySelector('[aria-label="端末出力"]')!;
+  // Following the new output scrolls the terminal; its scroll handler re-renders the log in a later task.
+  let scrolledAt = 0;
+  viewport.addEventListener('scroll', () => { scrolledAt = performance.now(); }, { once: true });
   const before = lines.children.length;
   const start = performance.now();
   input.form!.requestSubmit();
@@ -45,7 +50,11 @@ const measureCommand = (command: string) => (async (value: string) => {
   const sync = performance.now() - start;
   while (lines.children.length <= before) await new Promise(resolve => requestAnimationFrame(resolve));
   await frame();
-  return { sync, visible: performance.now() - start };
+  const visible = performance.now() - start;
+  while (!scrolledAt) await new Promise(resolve => requestAnimationFrame(resolve));
+  // React's scheduler runs the scroll update in a MessageChannel task queued before ours.
+  for (let turn = 0; turn < 2; turn++) await new Promise<void>(resolve => { const channel = new MessageChannel(); channel.port1.onmessage = () => resolve(); channel.port2.postMessage(0); });
+  return { sync, visible, scroll: performance.now() - scrolledAt };
 })(command);
 
 const measureKeystroke = (value: string) => (async (next: string) => {
@@ -59,11 +68,13 @@ const measureKeystroke = (value: string) => (async (next: string) => {
   return { sync, visible: performance.now() - start };
 })(value);
 
-async function sample(run: (index: number) => Promise<{ sync: number; visible: number }>) {
+type Sample = { sync: number; visible: number; scroll?: number };
+async function sample(run: (index: number) => Promise<Sample>) {
   for (let index = 0; index < WARMUP; index++) await run(index);
-  const values: { sync: number; visible: number }[] = [];
+  const values: Sample[] = [];
   for (let index = 0; index < SAMPLES; index++) values.push(await run(index));
-  return { sync: stats(values.map(value => value.sync)), visible: stats(values.map(value => value.visible)) };
+  const scroll = values.flatMap(value => value.scroll === undefined ? [] : [value.scroll]);
+  return { sync: stats(values.map(value => value.sync)), visible: stats(values.map(value => value.visible)), ...(scroll.length ? { scroll: stats(scroll) } : {}) };
 }
 
 const openTransfer = (page: Page) => page.getByText('途中状態・バックアップ', { exact: true }).click();
@@ -107,7 +118,8 @@ test('terminal growth: command and typing latency, DOM size, heap and checkpoint
     const saveMessage = await notice.textContent();
     const saved = saveMessage === '現在の途中状態を保存しました。';
     const saveMs = Date.now() - saveStart;
-    const checkpointBytes = await page.evaluate(key => new Blob([localStorage.getItem(key) ?? '']).size, KEY);
+    // A failed save leaves the injected record in place, so its size says nothing about what was saved.
+    const checkpointBytes = saved ? await page.evaluate(key => new Blob([localStorage.getItem(key) ?? '']).size, KEY) : null;
 
     const row = { lines: lines + 2 * (WARMUP + SAMPLES), resumeMs, command, keystroke, domNodes, heapBytes, saved, saveMessage, saveMs, checkpointBytes };
     results.push(row);
