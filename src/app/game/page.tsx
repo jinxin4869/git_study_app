@@ -392,10 +392,9 @@ function LearningSession() {
 
     // コマンド実行
     let result: CommandResult;
-    const before = engine.getState();
+    // execute restores its own state on any error, so no copy is taken here; this catch only reports.
     try { result = engine.execute(cmd); }
     catch {
-      engine.loadState(before);
       result = { success: false, message: '予期しないエラーが起きたため、このコマンドの直前へ戻しました。入力を確認するか演習をリセットしてください。' };
     }
     setLastAttempt({ command: cmd, result });

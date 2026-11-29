@@ -138,6 +138,8 @@ function blame(state: GitState, args: string[]): CommandResult {
   return { success: true, message: lines(previous).map((line, i) => `${origins[i]} (${state.commits[origins[i]]?.author ?? 'User'} ${i + 1}) ${line.trimEnd()}`).join('\n') };
 }
 
+export const READ_ONLY_COMMANDS: ReadonlySet<string> = new Set(['status', 'log', 'show', 'diff', 'blame', 'reflog']);
+
 /** Read-only commands. They never change `state`; anything else returns undefined for the engine to handle. */
 export function inspectCommand(state: GitState, command: string, args: string[]): CommandResult | undefined {
   switch (command) {

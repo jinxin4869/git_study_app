@@ -5,10 +5,12 @@ import { isUnmerged } from './conflicts';
 export const dictionary = <T>(entries: Record<string, T> = {}): Record<string, T> =>
   Object.assign(Object.create(null), entries);
 
-export const cloneGitData = <T>(data: T): T => JSON.parse(JSON.stringify(data), (_key, value) => {
+/** Parses serialised state into null-prototype dictionaries, so path names such as __proto__ stay plain keys. */
+export const parseGitData = <T>(json: string): T => JSON.parse(json, (_key, value) => {
   if (value && typeof value === 'object' && !Array.isArray(value)) Object.setPrototypeOf(value, null);
   return value;
 });
+export const cloneGitData = <T>(data: T): T => parseGitData<T>(JSON.stringify(data));
 
 export function normalizeGitData<T>(data: T): T {
   if (data && typeof data === 'object') {

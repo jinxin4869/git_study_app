@@ -12,7 +12,7 @@ const virtualPath = (current: string, input: string) => {
 };
 
 export function advancedCommand(state: GitState, command: string, args: string[]): CommandResult | undefined {
-  const success = (message: string): CommandResult => ({ success: true, message, newState: cloneGitData(state) });
+  const success = (message: string): CommandResult => ({ success: true, message, newState: state });
   const fail = (message: string): CommandResult => ({ success: false, message });
   if (command === 'worktree' || command === 'cd') {
     const branchAt = args.indexOf('-b');

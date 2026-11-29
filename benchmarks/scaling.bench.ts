@@ -47,6 +47,8 @@ test('synthetic history scaling (Node only)', async ({ bench }) => {
       layout: () => { calculateGraphLayout(state); },
       snapshot: () => { engine.getState(); },
       status: () => { engine.execute('git status'); },
+      // A state-changing pair that leaves the history as it was, so the closing equality check still holds.
+      branch: () => { engine.execute('git branch bench-tmp'); engine.execute('git branch -D bench-tmp'); },
       tracking: () => { trackingStatus(state); },
     };
     for (const [operation, fn] of Object.entries(operations)) {

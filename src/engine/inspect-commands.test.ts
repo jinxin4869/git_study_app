@@ -25,3 +25,27 @@ describe('read-only commands', () => {
     expect(inspectCommand(new GitEngine().getState(), 'commit', ['-m', 'message'])).toBeUndefined();
   });
 });
+
+describe('engine fast path for read-only commands', () => {
+  const engine = () => new GitEngine(scenarios.find(scenario => scenario.id === 'remote-pull')!.initialState);
+  const revision = (target: GitEngine) => (target as unknown as { revision: number }).revision;
+
+  it('keeps the revision and returns no snapshot for every read-only form', () => {
+    const target = engine();
+    const before = JSON.stringify(target.getState());
+    for (const command of ['git status', 'git log --oneline', 'git diff --cached', 'git show', 'git reflog', 'git help', 'git status --help', 'help', 'ls']) {
+      const result = target.execute(command);
+      expect(result.newState, command).toBeUndefined();
+      expect(revision(target), command).toBe(0);
+    }
+    expect(JSON.stringify(target.getState())).toBe(before);
+  });
+
+  it('still returns a detached snapshot after a state-changing command', () => {
+    const target = engine();
+    const result = target.execute('git branch topic');
+    expect(revision(target)).toBe(1);
+    result.newState!.branches.topic = 'changed';
+    expect(target.getState().branches.topic).not.toBe('changed');
+  });
+});
