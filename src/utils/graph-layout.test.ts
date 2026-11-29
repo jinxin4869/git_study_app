@@ -95,3 +95,32 @@ describe('calculateGraphLayout', () => {
     expect(c3?.y).toBe(100);
   });
 });
+
+describe('commits that share a timestamp', () => {
+  it('places a parent before its child even when the child was recorded first', () => {
+    const parent = createCommit('p', 'Parent', 5, ['root']);
+    const child = createCommit('c', 'Child', 5, ['p']);
+    const root = createCommit('root', 'Root', 1, []);
+    // Insertion order child → parent, as when fetch copies a history tip first.
+    const state = { commits: { c: child, p: parent, root }, branches: { main: 'c' }, HEAD: { type: 'branch', value: 'main' } } as unknown as GitState;
+    const x = new Map(calculateGraphLayout(state).nodes.map(node => [node.id, node.x]));
+    expect(x.get('root')!).toBeLessThan(x.get('p')!);
+    expect(x.get('p')!).toBeLessThan(x.get('c')!);
+  });
+
+  it('keeps every parent left of its child at every step of every lesson solution', async () => {
+    const { scenarios } = await import('@/engine/scenarios');
+    const { GitEngine } = await import('@/engine/git-simulator');
+    for (const scenario of scenarios) {
+      const engine = new GitEngine(scenario.initialState);
+      for (const step of ['(initial)', ...(scenario.solution ?? [])]) {
+        if (step !== '(initial)') engine.execute(step);
+        const state = engine.getState();
+        const x = new Map(calculateGraphLayout(state).nodes.map(node => [node.id, node.x]));
+        for (const [id, commit] of Object.entries(state.commits)) for (const parent of commit.parents) {
+          if (x.has(parent)) expect(x.get(parent)!, `${scenario.id} after ${step}: ${parent} → ${id}`).toBeLessThan(x.get(id)!);
+        }
+      }
+    }
+  });
+});
