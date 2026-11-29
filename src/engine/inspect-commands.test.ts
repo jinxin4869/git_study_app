@@ -14,7 +14,7 @@ const freeze = <T,>(value: T): T => {
 };
 const commands: [string, string[]][] = [
   ['status', []], ['status', ['--ignored']], ['log', ['--oneline', '--graph', '--all']], ['log', ['--grep', 'fix']],
-  ['show', []], ['diff', []], ['diff', ['--cached', '--name-only']], ['reflog', []], ['blame', ['README.md']], ['grep', ['-n', '-i', 'todo']],
+  ['show', []], ['diff', []], ['diff', ['--cached', '--name-only']], ['reflog', []], ['blame', ['README.md']], ['grep', ['-n', '-i', 'todo']], ['range-diff', ['main', 'feature-old', 'feature']],
 ];
 
 describe('read-only commands', () => {
@@ -127,5 +127,35 @@ describe('git grep', () => {
     engine.execute('echo "TODO later" > draft.txt');
     expect(engine.execute('git grep later')).toMatchObject({ success: false, message: '一致する行はありません。' });
     expect(grep('-n')).toMatchObject({ success: false });
+  });
+});
+
+describe('git range-diff', () => {
+  const engine = () => new GitEngine(scenarios.find(item => item.id === 'history-range-diff')!.initialState);
+
+  it('marks a commit with the same change as = and a changed one as ! with the difference', () => {
+    expect(engine().execute('git range-diff main feature-old feature').message).toBe([
+      '1:  r2      = 1:  n2      Handle empty input',
+      '2:  r3      ! 2:  n3      Trim output',
+      '    -+parse(input ?? "").trim()',
+      '    ++parse(input ?? "").trimEnd()',
+    ].join('\n'));
+  });
+
+  it('accepts two ranges, and shows commits only in one series as removed or added', () => {
+    const git = engine();
+    expect(git.execute('git range-diff main..feature-old main..feature').message).toContain('2:  r3      ! 2:  n3      Trim output');
+    // r1..feature-old is r2 r3; r4..feature is n2 n3, so only the subjects pair them.
+    expect(git.execute('git range-diff r2..feature-old main..feature').message).toBe([
+      '-:  ------- > 1:  n2      Handle empty input',
+      '1:  r3      ! 2:  n3      Trim output',
+      '    -+parse(input ?? "").trim()',
+      '    ++parse(input ?? "").trimEnd()',
+    ].join('\n'));
+  });
+
+  it('refuses A...B and unknown revisions', () => {
+    expect(engine().execute('git range-diff feature-old...feature').success).toBe(false);
+    expect(engine().execute('git range-diff main nothing feature').success).toBe(false);
   });
 });

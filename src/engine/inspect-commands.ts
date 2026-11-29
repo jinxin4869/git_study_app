@@ -1,10 +1,64 @@
 import { GitState, CommandResult, Commit } from '@/types/git';
 import { generateDiff } from '@/utils/diff-utils';
 import { headId, headTree, indexTree, inSparseScope } from './git-state';
-import { resolveRevision } from './revisions';
+import { isAncestor, resolveRevision } from './revisions';
 import { diffLines } from 'diff';
 import { fileStates } from './file-states';
 import { unsupportedArgument } from './command-input';
+
+/** The commits of A..B, oldest first: from B along first parents until a commit reachable from A. */
+function rangeCommits(state: GitState, range: string): string[] | null {
+  const match = range.match(/^(.+?)\.\.([^.].*)$/);
+  const from = match && resolveRevision(state, match[1]), to = match && resolveRevision(state, match[2]);
+  if (!from || !to) return null;
+  const picked: string[] = [];
+  for (let id: string | undefined = to; id && state.commits[id] && !isAncestor(state.commits, id, from); id = state.commits[id].parents[0]) picked.push(id);
+  return picked.reverse();
+}
+
+/** A commit's change against its first parent, as diff lines per file: what range-diff compares. */
+function patchOf(state: GitState, id: string): string {
+  const commit = state.commits[id];
+  const before = state.commits[commit.parents[0]]?.tree ?? {};
+  return [...new Set([...Object.keys(before), ...Object.keys(commit.tree)])].sort().filter(path => before[path] !== commit.tree[path])
+    .map(path => [`## ${path} ##`, ...diffLines(before[path] ?? '', commit.tree[path] ?? '').flatMap(part => part.added || part.removed
+      ? part.value.replace(/\n$/, '').split('\n').map(line => `${part.added ? '+' : '-'}${line}`) : [])].join('\n')).join('\n');
+}
+
+/**
+ * git range-diff A..B C..D, or <base> <old> <new>: pairs each commit of the old series with the new one whose change
+ * is the same (=), or else with the same subject (!, followed by the difference of the two changes). The rest are
+ * shown as removed (<) or added (>). Real Git pairs by the smallest difference; this is a simpler rule.
+ */
+function rangeDiff(state: GitState, args: string[]): CommandResult {
+  const ranges = args.length === 3 ? [`${args[0]}..${args[1]}`, `${args[0]}..${args[2]}`] : args.length === 2 && args.every(arg => /^[^.]+(\.[^.]+)*\.\.[^.]/.test(arg) && !arg.includes('...')) ? args : null;
+  if (!ranges) return { success: false, message: 'このアプリは git range-diff <A>..<B> <C>..<D> または git range-diff <base> <旧> <新> に対応しています（A...Bの形には未対応）。' };
+  const [old, next] = ranges.map(range => rangeCommits(state, range));
+  if (!old || !next) return { success: false, message: '範囲の指定を解決できません。コミット・ブランチの名前を確認してください。' };
+  const short = (id: string) => id.slice(0, 7).padEnd(7);
+  const subject = (id: string) => state.commits[id].message.split('\n')[0];
+  const pair = new Map<string, string>();
+  const used = new Set<string>();
+  for (const rule of [(a: string, b: string) => patchOf(state, a) === patchOf(state, b), (a: string, b: string) => subject(a) === subject(b)]) {
+    for (const a of old) {
+      if (pair.has(a)) continue;
+      const b = next.find(candidate => !used.has(candidate) && rule(a, candidate));
+      if (b) { pair.set(a, b); used.add(b); }
+    }
+  }
+  const lines: string[] = [];
+  next.forEach((b, j) => {
+    const a = [...pair].find(([, value]) => value === b)?.[0];
+    if (!a) { lines.push(`-:  ------- > ${j + 1}:  ${short(b)} ${subject(b)}`); return; }
+    const same = patchOf(state, a) === patchOf(state, b);
+    lines.push(`${old.indexOf(a) + 1}:  ${short(a)} ${same ? '=' : '!'} ${j + 1}:  ${short(b)} ${subject(b)}`);
+    if (!same) for (const part of diffLines(patchOf(state, a) + '\n', patchOf(state, b) + '\n')) {
+      if (part.added || part.removed) lines.push(...part.value.replace(/\n$/, '').split('\n').map(line => `    ${part.added ? '+' : '-'}${line}`));
+    }
+  });
+  old.forEach((a, i) => { if (!pair.has(a)) lines.push(`${i + 1}:  ${short(a)} < -:  ------- ${subject(a)}`); });
+  return { success: true, message: lines.join('\n') || '比べるコミットがありません。' };
+}
 
 /** git grep: substring search in tracked working-tree files, optionally limited to paths after --. */
 function grep(state: GitState, args: string[]): CommandResult {
@@ -162,7 +216,7 @@ function blame(state: GitState, args: string[]): CommandResult {
   return { success: true, message: lines(previous).map((line, i) => `${origins[i]} (${state.commits[origins[i]]?.author ?? 'User'} ${i + 1}) ${line.trimEnd()}`).join('\n') };
 }
 
-export const READ_ONLY_COMMANDS: ReadonlySet<string> = new Set(['status', 'log', 'show', 'diff', 'blame', 'reflog', 'grep']);
+export const READ_ONLY_COMMANDS: ReadonlySet<string> = new Set(['status', 'log', 'show', 'diff', 'blame', 'reflog', 'grep', 'range-diff']);
 
 /** Read-only commands. They never change `state`; anything else returns undefined for the engine to handle. */
 export function inspectCommand(state: GitState, command: string, args: string[]): CommandResult | undefined {
@@ -173,6 +227,7 @@ export function inspectCommand(state: GitState, command: string, args: string[])
     case 'diff': return diff(state, args);
     case 'blame': return blame(state, args);
     case 'grep': return grep(state, args);
+    case 'range-diff': return rangeDiff(state, args);
     case 'reflog':
       if (args.length) return { success: false, message: 'このアプリは引数なしのgit reflogに対応しています。' };
       return { success: true, message: (state.reflog ?? []).map((entry, i) => `${entry.id} HEAD@{${i}}: ${entry.command}`).join('\n') };

@@ -17,6 +17,14 @@ const pickFeature: Commit = { ...c1, id: 'c5', message: 'New feature', parents: 
 const pickRelease: Commit = { ...c1, id: 'r1', message: 'Release notes', parents: ['c2'], timestamp: 3, tree: { ...pickParser.tree, 'NOTES.md': 'Release 1.0' } };
 const grepTree = { 'app.ts': 'start()\n// TODO: handle errors\nstop()', 'README.md': 'Usage\nTODO: write examples', 'notes.txt': 'done' };
 
+// A feature branch rebased onto main, with the pre-rebase series kept as feature-old; the second commit changed on the way.
+const rdBase: Commit = { ...c1, id: 'r1', message: 'Initial', tree: { 'parser.ts': 'parse(input)' } };
+const rdDocs: Commit = { ...c1, id: 'r4', message: 'Update docs', parents: ['r1'], timestamp: 4, tree: { ...rdBase.tree, 'README.md': 'docs' } };
+const rdOld1: Commit = { ...c1, id: 'r2', message: 'Handle empty input', parents: ['r1'], timestamp: 2, tree: { 'parser.ts': 'parse(input ?? "")' } };
+const rdOld2: Commit = { ...c1, id: 'r3', message: 'Trim output', parents: ['r2'], timestamp: 3, tree: { 'parser.ts': 'parse(input ?? "").trim()' } };
+const rdNew1: Commit = { ...c1, id: 'n2', message: 'Handle empty input', parents: ['r4'], timestamp: 5, tree: { ...rdDocs.tree, 'parser.ts': 'parse(input ?? "")' } };
+const rdNew2: Commit = { ...c1, id: 'n3', message: 'Trim output', parents: ['n2'], timestamp: 6, tree: { ...rdDocs.tree, 'parser.ts': 'parse(input ?? "").trimEnd()' } };
+
 const lesson = (id: string, title: string, description: string, overrides: Partial<GitState>, goal: Scenario['goal'], solution: string[], category = '履歴・調査・復旧'): Scenario => ({
   id, title, description, category, difficulty: 'advanced',
   initialState: { ...JSON.parse(JSON.stringify(base)), ...JSON.parse(JSON.stringify(overrides)) },
@@ -51,6 +59,10 @@ export const historyScenarios: Scenario[] = [
     commits: { c1: pickBase, c2: pickParser, c3: pickFix1, c4: pickFix2, c5: pickFeature, r1: pickRelease },
     branches: { main: 'c5', release: 'r1' }, HEAD: { type: 'branch', value: 'release' }, workingDirectory: pickRelease.tree
   }, { type: 'state_matches', params: { branch: 'release', historyMessages: ['Fix parser output', 'Fix parser crash', 'Release notes', 'Add parser', 'Initial'], tree: { 'parser.ts': 'parse(input ?? "").trim()', 'NOTES.md': 'Release 1.0', 'feature.ts': null }, clean: true } }, ['git cherry-pick c2..c4']),
+  lesson('history-range-diff', 'rebaseの前後をrange-diffで比べる', 'featureをmainの最新へrebaseし直し、rebase前の履歴をfeature-oldとして残しました。mainから見た2つの系列を比べ、同じ変更のまま移ったコミットと、内容が変わったコミットを確かめてください。', {
+    commits: { r1: rdBase, r2: rdOld1, r3: rdOld2, r4: rdDocs, n2: rdNew1, n3: rdNew2 }, branches: { main: 'r4', feature: 'n3', 'feature-old': 'r3' },
+    HEAD: { type: 'branch', value: 'feature' }, workingDirectory: rdNew2.tree
+  }, { type: 'command_executed', params: { command: 'range-diff main feature-old feature' } }, ['git range-diff main feature-old feature']),
   lesson('history-revert', '共有済みの変更を取り消す', 'Featureコミットc2をrevertしてください。後から追加した文書は残し、履歴を削除しません。', {
     commits: { c1, c2, c3, c4: { ...c3, id: 'c4', parents: ['c2'], tree: { 'app.ts': 'version 2', 'README.md': 'Documentation' } } },
     branches: { main: 'c4', feature: 'c2' }, workingDirectory: { 'app.ts': 'version 2', 'README.md': 'Documentation' }

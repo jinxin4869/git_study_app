@@ -91,6 +91,7 @@
   "history-rebase",
   "history-pick",
   "history-pick-range",
+  "history-range-diff",
   "history-revert",
   "history-reflog",
   "history-recover-reset",
