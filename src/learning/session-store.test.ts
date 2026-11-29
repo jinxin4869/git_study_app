@@ -44,6 +44,10 @@ describe('session and backup boundaries',()=>{
     expect(()=>saveSession(storage,{...session,history:Array(10001).fill('git status')},ids)).toThrow(/入力履歴が10,000件を超えた/);
     expect(storage.data.size).toBe(0);
     expect(()=>saveSession(storage,{...session,output:lines.slice(1)},ids)).not.toThrow();
+    const long=Array.from({length:20},()=>({type:'info' as const,content:'x'.repeat(300_000)}));
+    expect(()=>saveSession(new MemoryStorage(),{...session,output:long},ids)).toThrow(/5MBを超える.*clear/);
+    const full=new MemoryStorage(); full.setItem=()=>{throw new DOMException('Quota exceeded','QuotaExceededError');};
+    expect(()=>saveSession(full,session,ids)).toThrow(/保存容量が足りない.*clear/);
   });
   it('rejects cycles, dangling references, unknown versions, huge input and invalid operation data',()=>{
     const scenario=scenarios.find(item=>Object.keys(item.initialState?.commits??{}).length)!;

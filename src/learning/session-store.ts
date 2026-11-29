@@ -89,17 +89,20 @@ function parseJson(raw: string): unknown {
 export const sessionKey = (id: string | null) => `${PROGRESS_PREFIX}session:${id ?? 'free'}`;
 export function parseSession(raw: string, ids: Set<string>): SavedSession {
   const data = parseJson(raw);
-  if (!object(data) || data.version !== 1 || (data.scenarioId !== null && (!text(data.scenarioId) || !ids.has(data.scenarioId))) || !validState(data.state) || !strings(data.history) || !number(data.hintLevel) || data.hintLevel > 4 || !Array.isArray(data.output) || data.output.length > MAX_SAVED_ITEMS || !data.output.every(line => object(line) && ['command','success','error','info'].includes(String(line.type)) && text(line.content)) || !(data.lastAttempt === null || (object(data.lastAttempt) && text(data.lastAttempt.command) && object(data.lastAttempt.result) && typeof data.lastAttempt.result.success === 'boolean' && text(data.lastAttempt.result.message) && optional(data.lastAttempt.result,'stateChanged',value=>typeof value==='boolean')))) throw new Error('途中状態の形式・演習ID・参照が不正か、未対応のバージョンです。');
+  if (!object(data) || data.version !== 1 || (data.scenarioId !== null && (!text(data.scenarioId) || !ids.has(data.scenarioId))) || !validState(data.state) || !Array.isArray(data.history) || data.history.length > MAX_SAVED_ITEMS || !data.history.every(text) || !number(data.hintLevel) || data.hintLevel > 4 || !Array.isArray(data.output) || data.output.length > MAX_SAVED_ITEMS || !data.output.every(line => object(line) && ['command','success','error','info'].includes(String(line.type)) && text(line.content)) || !(data.lastAttempt === null || (object(data.lastAttempt) && text(data.lastAttempt.command) && object(data.lastAttempt.result) && typeof data.lastAttempt.result.success === 'boolean' && text(data.lastAttempt.result.message) && optional(data.lastAttempt.result,'stateChanged',value=>typeof value==='boolean')))) throw new Error('途中状態の形式・演習ID・参照が不正か、未対応のバージョンです。');
   return cloneGitData(data) as unknown as SavedSession;
 }
 export function saveSession(storage: StoragePort, session: SavedSession, ids: Set<string>) {
   if (session.output.length > MAX_SAVED_ITEMS) throw new Error(`端末の出力が${MAX_SAVED_ITEMS.toLocaleString('ja-JP')}行を超えたため（現在${session.output.length.toLocaleString('ja-JP')}行）、途中状態を保存できません。clear で端末の出力を消してから保存してください。Gitの状態と入力履歴は残ります。`);
-  if (session.history.length > MAX_SAVED_ITEMS) throw new Error(`入力履歴が${MAX_SAVED_ITEMS.toLocaleString('ja-JP')}件を超えたため（現在${session.history.length.toLocaleString('ja-JP')}件）、途中状態を保存できません。入力履歴は「現在の演習を最初からやり直す」で消えます（Gitの状態も初期状態に戻ります）。`);
+  if (session.history.length > MAX_SAVED_ITEMS) throw new Error(`入力履歴が${MAX_SAVED_ITEMS.toLocaleString('ja-JP')}件を超えたため（現在${session.history.length.toLocaleString('ja-JP')}件）、途中状態を保存できません。入力履歴は「演習をやり直す」で消えます（Gitの状態も初期状態に戻ります）。`);
   const raw = JSON.stringify(session);
+  // Long output can reach the 5 MB record limit or the browser's quota before the line limit.
+  if (new TextEncoder().encode(raw).byteLength > MAX_BACKUP_BYTES) throw new Error('途中状態が5MBを超えるため保存できません。clear で端末の出力を消してから保存してください。Gitの状態と入力履歴は残ります。');
   parseSession(raw,ids);
   const old = storage.getItem(sessionKey(session.scenarioId));
   if (old) parseSession(old,ids); // Do not replace a newer/unknown format.
-  storage.setItem(sessionKey(session.scenarioId), raw);
+  try { storage.setItem(sessionKey(session.scenarioId), raw); }
+  catch { throw new Error('ブラウザの保存容量が足りないため、途中状態を保存できません。clear で端末の出力を消すか、使わない演習の保存記録を削除してから保存してください。'); }
 }
 function validateRecord(key: string, raw: string, ids: Set<string>, categories: Set<string>) {
   const data = parseJson(raw);
