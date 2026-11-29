@@ -3,13 +3,14 @@ import { generateDiff } from '@/utils/diff-utils';
 import { cleanPreview } from './clean-preview';
 import { headTree, indexTree, sameTree, cleanTrackedFiles, inSparseScope, sparseTree, untrackedFiles, dictionary, cloneGitData, normalizeGitData } from './git-state';
 import { githubCommand } from './github-simulator';
-import { copyHistory, isAncestor, mergeBase, resolveRevision } from './revisions';
+import { isAncestor, mergeBase, resolveRevision } from './revisions';
 import { advancedCommand } from './advanced-simulator';
 import { isIgnored } from './gitignore';
 import { diffLines } from 'diff';
 import { mergeTrees } from './merge-content';
 import { tokenizeCommand, validateCommandOptions, commandHelp, commandSyntax, unsupportedArgument } from './command-input';
 import { inspectCommand } from './inspect-commands';
+import { fetchRefs, remoteCommand } from './remote-commands';
 import { isUnmerged, hasUnmergedPaths, clearUnmergedPaths } from './conflicts';
 import { newCommitId, uniqueSimulationId } from './simulation-ids';
 
@@ -193,6 +194,9 @@ export class GitEngine {
     if (advanced) return advanced;
     const inspected = inspectCommand(this.state, cmd, args);
     if (inspected) return inspected;
+    // pull integrates through the engine's own merge or rebase, so those stay here.
+    const remote = remoteCommand(this.state, cmd, args, (ref, rebase) => rebase ? this.rebase([ref]) : this.merge([ref]));
+    if (remote) return remote;
 
     switch (cmd) {
       case 'init':
@@ -206,7 +210,7 @@ export class GitEngine {
         this.state = this.createInitialState();
         this.state.remotes.origin = args[0];
         this.state.mockServers = dictionary({ ...servers, origin: cloneGitData(server) });
-        this.fetch(['origin']);
+        fetchRefs(this.state, ['origin']);
         this.state.branches.main = server.branches.main;
         this.state.workingDirectory = { ...this.state.commits[server.branches.main].tree };
         this.state.upstreams = { main: 'origin/main' };
@@ -226,14 +230,6 @@ export class GitEngine {
         return this.reset(args);
       case 'stash':
         return this.stash(args);
-      case 'remote':
-        return this.remote(args);
-      case 'push':
-        return this.push(args);
-      case 'fetch':
-        return this.fetch(args);
-      case 'pull':
-        return this.pull(args);
       case 'merge':
         return this.merge(args);
       case 'rebase':
@@ -387,106 +383,6 @@ export class GitEngine {
     this.state.index = flags.has('--index') ? cloneGitData(Object.fromEntries(Object.entries(entry.index).filter(([path, file]) => file.status === 'deleted' || file.content !== original[path]))) : dictionary();
     if (action === 'pop') this.state.stash.splice(index, 1);
     return { success: true, message: 'Applied stash changes.', newState: this.getState() };
-  }
-
-  private remote(args: string[]): CommandResult {
-    const [action, name, value] = args;
-    if ((action === '-v' && args.length !== 1) || (['add', 'set-url'].includes(action) && args.length !== 3) || (['remove', 'rm'].includes(action) && args.length !== 2)) return { success: false, message: `対応: git remote ${commandSyntax('remote')}。余分な引数は実行しません。` };
-    if (!action || action === '-v') return { success: true, message: Object.entries(this.state.remotes).map(([name, url]) => `${name}\t${url} (fetch)\n${name}\t${url} (push)`).join('\n') };
-    if (action === 'add') {
-      if (!name || !value || this.state.remotes[name]) return { success: false, message: 'Specify a new remote name and URL.' };
-      this.state.remotes[name] = value;
-      this.state.mockServers[name] ??= { branches: dictionary(), commits: dictionary() };
-    } else if (action === 'set-url') {
-      if (!this.state.remotes[name] || !value) return { success: false, message: 'Remote not found or URL missing.' };
-      this.state.remotes[name] = value;
-    } else if (action === 'remove' || action === 'rm') {
-      if (!this.state.remotes[name]) return { success: false, message: 'Remote not found.' };
-      delete this.state.remotes[name];
-      for (const branch of Object.keys(this.state.remoteBranches)) if (branch.startsWith(name + '/')) delete this.state.remoteBranches[branch];
-      for (const branch of Object.keys(this.state.upstreams ?? {})) if (this.state.upstreams![branch].startsWith(name + '/')) delete this.state.upstreams![branch];
-    } else return { success: false, message: 'Supported: remote add/remove/set-url/-v' };
-    return { success: true, message: '', newState: this.getState() };
-  }
-
-  private push(args: string[]): CommandResult {
-    if (args.filter(arg => !arg.startsWith('-')).length > 2 || args.includes('--') || (args.includes('--delete') && args.includes('--tags'))) return { success: false, message: 'このアプリは git push [対応オプション] [接続先] [一つのブランチまたはタグ] に対応しています。複数の対象や削除と全タグ送信の併用は実行しません。' };
-    const setUpstream = args.includes('-u') || args.includes('--set-upstream');
-    const force = args.includes('--force');
-    const lease = args.includes('--force-with-lease');
-    const positional = args.filter(arg => !arg.startsWith('-'));
-    const current = this.state.HEAD.type === 'branch' ? this.state.HEAD.value : undefined;
-    const tracking = current ? this.state.upstreams?.[current]?.split('/') : undefined;
-    const remoteName = positional[0] ?? tracking?.[0] ?? 'origin';
-    const branch = positional[1] ?? (tracking ? tracking.slice(1).join('/') : current);
-    const server = this.state.mockServers[remoteName];
-    if (!server || !this.state.remotes[remoteName]) return { success: false, message: `Unknown remote: ${remoteName}` };
-    if (args.includes('--tags') || (branch && this.state.tags?.[branch] && !this.state.branches[branch])) {
-      const tags = args.includes('--tags') ? Object.entries(this.state.tags ?? {}) : [[branch!, this.state.tags![branch!]]] as [string, { commitId: string; message?: string }][];
-      server.tags ??= dictionary();
-      if (tags.some(([name, tag]) => server.tags![name] && server.tags![name].commitId !== tag.commitId && !force)) return { success: false, message: 'Remote tag already exists.' };
-      for (const [name, tag] of tags) { copyHistory(this.state.commits, server.commits, tag.commitId); server.tags[name] = { ...tag }; }
-      return { success: true, message: 'Pushed tags to mock remote.', newState: this.getState() };
-    }
-    if (args.includes('--delete')) {
-      if (!branch || !server.branches[branch] || (branch === 'main' && this.state.github)) return { success: false, message: 'Cannot delete this remote branch.' };
-      delete server.branches[branch];
-      delete this.state.remoteBranches[`${remoteName}/${branch}`];
-      return { success: true, message: 'Deleted mock remote branch.', newState: this.getState() };
-    }
-    if (!branch || !this.state.branches[branch]) return { success: false, message: 'Specify a valid local branch.' };
-    if (this.state.github && branch === 'main' && (this.state.github.requireReview || this.state.github.requireCI)) return { success: false, message: 'Protected branch: use a reviewed PR with passing CI.' };
-    const localId = this.state.branches[branch];
-    const remoteId = server.branches[branch];
-    if (lease && remoteId !== this.state.remoteBranches[`${remoteName}/${branch}`]) return { success: false, message: 'Rejected: stale info (force-with-lease). Fetch and inspect teammate changes.' };
-    const commits = { ...server.commits, ...this.state.commits };
-    if (remoteId && !isAncestor(commits, remoteId, localId) && !force && !lease) return { success: false, message: 'Rejected (non-fast-forward). Fetch and integrate remote changes first.' };
-    copyHistory(this.state.commits, server.commits, localId);
-    server.branches[branch] = localId;
-    this.state.remoteBranches[`${remoteName}/${branch}`] = localId;
-    if (setUpstream) this.state.upstreams = { ...this.state.upstreams, [branch]: `${remoteName}/${branch}` };
-    return { success: true, message: `To ${this.state.remotes[remoteName]}\n${branch} -> ${branch}`, newState: this.getState() };
-  }
-
-  private fetch(args: string[]): CommandResult {
-    if (args.filter(arg => arg !== '--prune').length > 1 || args.includes('--')) return { success: false, message: 'このアプリは git fetch [--prune] [一つの接続先] に対応しています。refspecや追加引数は実行しません。' };
-    const remoteName = args.find(arg => !arg.startsWith('-')) ?? 'origin';
-    const server = this.state.mockServers[remoteName];
-    if (!server || !this.state.remotes[remoteName]) return { success: false, message: `Unknown remote: ${remoteName}` };
-    for (const [branch, id] of Object.entries(server.branches)) {
-      copyHistory(server.commits, this.state.commits, id);
-      this.state.remoteBranches[`${remoteName}/${branch}`] = id;
-    }
-    for (const [name, tag] of Object.entries(server.tags ?? {})) {
-      copyHistory(server.commits, this.state.commits, tag.commitId);
-      this.state.tags ??= dictionary();
-      this.state.tags[name] ??= { ...tag };
-    }
-    if (args.includes('--prune')) {
-      for (const name of Object.keys(this.state.remoteBranches)) {
-        if (name.startsWith(remoteName + '/') && !server.branches[name.slice(remoteName.length + 1)]) delete this.state.remoteBranches[name];
-      }
-    }
-    return { success: true, message: 'Fetched remote history; local branches and working files are unchanged.', newState: this.getState() };
-  }
-
-  private pull(args: string[]): CommandResult {
-    if (args.filter(arg => !arg.startsWith('-')).length > 2 || args.includes('--') || (args.includes('--rebase') && args.includes('--ff-only'))) return { success: false, message: 'このアプリは git pull [--rebase または --ff-only] [接続先] [一つのブランチ] に対応しています。追加引数は実行しません。' };
-    if (this.state.HEAD.type !== 'branch') return { success: false, message: 'Switch to a branch first.' };
-    if (!cleanTrackedFiles(this.state)) return { success: false, message: 'Commit or stash local changes before pulling.' };
-    const branch = this.state.HEAD.value;
-    const positional = args.filter(arg => !arg.startsWith('-'));
-    const tracking = this.state.upstreams?.[branch]?.split('/');
-    const remote = positional[0] ?? tracking?.[0] ?? 'origin';
-    const target = positional[1] ?? (tracking ? tracking.slice(1).join('/') : branch);
-    const fetched = this.fetch([remote]);
-    if (!fetched.success) return fetched;
-    const ref = `${remote}/${target}`;
-    const id = this.state.remoteBranches[ref];
-    if (!id) return { success: false, message: 'Remote branch not found.', newState: this.getState() };
-    if (args.includes('--ff-only') && !isAncestor(this.state.commits, this.state.branches[branch], id) && !isAncestor(this.state.commits, id, this.state.branches[branch])) return { success: false, message: 'Not possible to fast-forward.', newState: this.getState() };
-    const result = args.includes('--rebase') ? this.rebase([ref]) : this.merge([ref]);
-    return { ...result, newState: this.getState() };
   }
 
   private merge(args: string[]): CommandResult {
