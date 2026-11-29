@@ -612,11 +612,6 @@ export class GitEngine {
     }
   }
 
-  /**
-   * Helper to find the best common ancestor (merge base) between two commits.
-   * Uses Breadth-First Search.
-   */
-
   private init(): CommandResult {
     return { success: true, message: Object.keys(this.state.commits).length ? 'Reinitialized existing Git repository' : 'Initialized empty Git repository', newState: this.getState() };
   }
