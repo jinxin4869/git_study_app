@@ -1,11 +1,20 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { scenarios } from './scenarios';
+import published from './published-lesson-ids.json';
 
 describe('Published exercise catalogue', () => {
   it('has unique selectable lessons with reference solutions', () => {
     expect(new Set(scenarios.map(scenario => scenario.id)).size).toBe(scenarios.length);
     for (const scenario of scenarios) expect(scenario.solution?.length, scenario.id).toBeGreaterThan(0);
+  });
+
+  // Saved completions, hints, checkpoints and backups are keyed by lesson id. Removing or renaming one leaves
+  // records the app rejects, which then blocks backup export (#53), so published ids only ever grow.
+  it('keeps every published lesson id and records each new one', () => {
+    const ids = scenarios.map(scenario => scenario.id);
+    expect(published.filter(id => !ids.includes(id)), 'published lesson ids must not be removed or renamed').toEqual([]);
+    expect(ids.filter(id => !published.includes(id)), 'add new lesson ids to src/engine/published-lesson-ids.json').toEqual([]);
   });
 
   it('keeps the lesson total on the home page and in the page metadata', () => {
