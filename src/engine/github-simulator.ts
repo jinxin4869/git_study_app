@@ -5,28 +5,52 @@ import { newCommitId } from './simulation-ids';
 
 type Server = NonNullable<GitState['mockServers'][string]>;
 
-/** A CODEOWNERS pattern as a regular expression: a subset of gitignore rules (*, **, a leading or trailing /). */
+/**
+ * A CODEOWNERS pattern as a regular expression, following GitHub's documented examples: `*`, `?` and `**`,
+ * a leading `/` or an inner `/` anchors to the root, a trailing `/` means a directory, and a last segment
+ * without a wildcard also owns everything below it (`docs/*` stops at that level).
+ */
 const ownerPattern = (pattern: string) => {
+  const anchored = pattern.startsWith('/') || pattern.replace(/\/$/, '').includes('/');
   const body = pattern.replace(/^\//, '').replace(/\/$/, '');
-  const glob = body.split('**').map(part => part.split('*').map(text => text.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]*')).join('.*');
-  // A pattern with a slash before its end is relative to the root; otherwise it matches at any depth.
-  return new RegExp(`${pattern.startsWith('/') || body.includes('/') ? '^' : '(^|/)'}${glob}${pattern.endsWith('/') ? '/' : '(/|$)'}`);
+  const last = body.split('/').at(-1)!;
+  const glob = body.replace(/[.+^${}()|[\]\\]/g, '\\$&')
+    .replace(/\*\*\//g, '\u0001').replace(/\/\*\*$/, '\u0002').replace(/\*\*/g, '\u0003')
+    .replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]')
+    .replace(/\u0001/g, '(?:.*/)?').replace(/\u0002/g, '/.*').replace(/\u0003/g, '.*');
+  const suffix = pattern.endsWith('/') ? '/' : !/[*?]/.test(last) || last === '**' ? '(?:/|$)' : '$';
+  return new RegExp(`${anchored ? '^' : '(?:^|/)'}${glob}${suffix}`);
 };
 
-/** Code owners of the files the PR changes, from CODEOWNERS on the base branch; the last matching line wins, as on GitHub. */
-export function requiredOwners(server: Server, baseId: string, headId: string): string[] {
+/**
+ * The owners each changed file needs, from CODEOWNERS on the base branch; the last matching line wins, and an
+ * approval by any one owner on that line is enough, as on GitHub. Files with the same owners form one entry.
+ */
+export function requiredOwners(server: Server, baseId: string, headId: string): { owners: string[]; paths: string[] }[] {
   const baseTree = server.commits[baseId]?.tree ?? {};
   const file = ['.github/CODEOWNERS', 'CODEOWNERS', 'docs/CODEOWNERS'].map(path => baseTree[path]).find(content => content !== undefined);
-  const common = mergeBase(server.commits, baseId, headId);
-  if (!file || !common) return [];
-  const rules = file.split('\n').map(line => line.trim()).filter(line => line && !line.startsWith('#')).map(line => {
+  if (!file) return [];
+  const rules = file.split('\n').map(line => line.replace(/(^|\s)#.*$/, '').trim()).filter(Boolean).map(line => {
     const [pattern, ...owners] = line.split(/\s+/);
     return { match: ownerPattern(pattern), owners };
   });
+  const groups = new Map<string, { owners: string[]; paths: string[] }>();
+  for (const path of changedPaths(server, baseId, headId)) {
+    const owners = rules.findLast(rule => rule.match.test(path))?.owners ?? [];
+    if (!owners.length) continue;
+    const key = owners.join(' ');
+    if (!groups.has(key)) groups.set(key, { owners, paths: [] });
+    groups.get(key)!.paths.push(path);
+  }
+  return [...groups.values()];
+}
+
+/** Files that differ between the merge base and the PR head: what the PR changes. */
+function changedPaths(server: Server, baseId: string, headId: string): string[] {
+  const common = mergeBase(server.commits, baseId, headId);
+  if (!common) return [];
   const before = server.commits[common].tree, after = server.commits[headId].tree;
-  const changed = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(path => before[path] !== after[path]);
-  const owners = changed.flatMap(path => rules.findLast(rule => rule.match.test(path))?.owners ?? []);
-  return [...new Set(owners)];
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(path => before[path] !== after[path]).sort();
 }
 
 // These commands change only the exercise's in-memory mock GitHub repository.
@@ -69,8 +93,8 @@ export function githubCommand(state: GitState, args: string[], simulated: boolea
     return success(`スレッド #${id}（${thread.path}:${thread.line}）を解決済みにしました。実GitHubでは画面の「Resolve conversation」で行います。`);
   }
   // simulate review comment [number] <path>:<line>: the location is not a PR number.
-  const at = simulated && action === 'review' && args[1] === 'comment' ? targets.findIndex(item => /^[^:]+:[1-9]\d*$/.test(item)) : -1;
-  const location = at < 0 ? undefined : targets.splice(at, 1)[0].match(/^(.+):(\d+)$/)!;
+  const at = simulated && action === 'review' && args[1] === 'comment' ? targets.findIndex(item => item.includes(':')) : -1;
+  const location = at < 0 ? undefined : targets.splice(at, 1)[0].match(/^(.+):(\d+)$/) ?? undefined;
   if (targets.length > (action === 'create' && !simulated ? 0 : 1)) return fail('模擬GitHubでは一つのPR番号を指定してください。createには追加の位置引数を指定しません。');
   if (action === 'create' && !simulated) {
     const head = option('--head') ?? (state.HEAD.type === 'branch' ? state.HEAD.value : '');
@@ -100,21 +124,20 @@ export function githubCommand(state: GitState, args: string[], simulated: boolea
     if (action === 'review' && ['approve', 'request-changes'].includes(args[1])) {
       pr.review = { commitId: latest, result: args[1] === 'approve' ? 'approved' : 'changes_requested', body: option('--body') ?? '' };
       const reviewer = option('--as');
-      if (reviewer && !/^@[\w.-]+(\/[\w.-]+)?$/.test(reviewer)) return fail('--asには@userか@org/teamの形で模擬レビュアーを指定してください。');
-      if (reviewer) {
-        pr.approvals ??= {};
-        if (args[1] === 'approve') pr.approvals[reviewer] = latest; else delete pr.approvals[reviewer];
-      }
+      // CODEOWNERS names users and teams as @user or @org/team, or by email address.
+      if (reviewer && !/^(@[\w.-]+(\/[\w.-]+)?|[^@\s]+@[^@\s]+\.[^@\s]+)$/.test(reviewer)) return fail('--asには@user・@org/team・メールアドレスのどれかで模擬レビュアーを指定してください。');
+      if (reviewer) (pr.reviews ??= {})[reviewer] = { commitId: latest, result: pr.review.result };
       return success(`模擬レビュアー${reviewer ? ` ${reviewer}` : ''}: ${pr.review.result}`);
     }
     if (action === 'review' && args[1] === 'comment') {
       const body = option('--body');
-      if (!location || !body) return fail('模擬操作: simulate review comment [番号] <path>:<行> --body "コメント"');
+      if (!location || !body) return fail('模擬操作: simulate review comment [番号] <path>:<行> --body "コメント"（行は1以上）');
       const [, path, lineText] = location;
       const content = server.commits[latest]?.tree[path];
-      if (content === undefined) return fail(`PRの最新コミットに${path}がありません。`);
+      // As on GitHub, comments go on the files the PR changes.
+      if (content === undefined || !server.branches[pr.base] || !changedPaths(server, server.branches[pr.base], latest).includes(path)) return fail(`${path}はPRで変更したファイルではありません。PRの差分にあるファイルを指定してください。`);
       const line = Number(lineText), lines = content.split('\n').length;
-      if (line > lines) return fail(`${path}は${lines}行です。`);
+      if (line < 1 || line > lines) return fail(`${path}は${lines}行です。1〜${lines}行目を指定してください。`);
       const id = Math.max(0, ...Object.values(github.pullRequests).flatMap(item => item.threads ?? []).map(thread => thread.id)) + 1;
       (pr.threads ??= []).push({ id, path, line, body, commitId: latest, resolved: false });
       return success(`模擬レビュアーがスレッド #${id} を作りました（${path}:${line}）。`);
@@ -123,10 +146,11 @@ export function githubCommand(state: GitState, args: string[], simulated: boolea
   }
   // The repository's protection rules, so a learner can see why a merge is allowed or refused.
   const rules = [github.requireReview && 'レビュー必須', github.requireCI && 'CI必須', github.requireReview && (github.keepStaleApprovals ? '新しいpushでも古い承認を残す' : '新しいpushで古い承認を取り消す'), github.requireLinearHistory && '直線の履歴が必須', github.requireConversationResolution && '会話の解決が必須', github.requireCodeOwnerReview && 'コードオーナーのレビューが必須'].filter(Boolean);
-  const approvedBy = (owner: string) => pr.approvals?.[owner] !== undefined && (pr.approvals[owner] === latest || !!github.keepStaleApprovals);
-  const owners = github.requireCodeOwnerReview && server.branches[pr.base] ? requiredOwners(server, server.branches[pr.base], latest) : [];
+  const approvedBy = (owner: string) => pr.reviews?.[owner]?.result === 'approved' && (pr.reviews[owner].commitId === latest || !!github.keepStaleApprovals);
+  const ownerGroups = github.requireCodeOwnerReview && server.branches[pr.base] ? requiredOwners(server, server.branches[pr.base], latest) : [];
+  const groupLabel = (group: { owners: string[]; paths: string[] }) => `${group.paths.join('・')}: ${group.owners.join('か')}`;
   const threadLines = (pr.threads ?? []).map(thread => `  #${thread.id} ${thread.path}:${thread.line} 「${thread.body}」（${thread.resolved ? '解決済み' : '未解決'}）`);
-  if (action === 'view') return success(`#${pr.number} ${pr.title}\n${pr.body}\n${pr.head} → ${pr.base}\n状態: ${pr.status}${pr.mergeMethod && pr.mergeMethod !== 'merge' ? `（${pr.mergeMethod}）` : ''}${pr.draft ? ' (Draft・下書き)' : ''}\nレビュー: ${pr.review?.commitId === latest ? pr.review.result : pr.review && github.keepStaleApprovals ? `${pr.review.result}（古いコミット${pr.review.commitId}へのレビュー）` : '承認待ち'}\nCI: ${pr.checks?.commitId === latest ? pr.checks.status : '実行待ち'}${threadLines.length ? `\nスレッド: 未解決${(pr.threads ?? []).filter(thread => !thread.resolved).length}件\n${threadLines.join('\n')}` : ''}${owners.length ? `\nコードオーナー: ${owners.map(owner => `${owner}（${approvedBy(owner) ? '承認済み' : '承認待ち'}）`).join('、')}` : ''}\n保護ルール: ${rules.join('・') || 'なし'}`);
+  if (action === 'view') return success(`#${pr.number} ${pr.title}\n${pr.body}\n${pr.head} → ${pr.base}\n状態: ${pr.status}${pr.mergeMethod && pr.mergeMethod !== 'merge' ? `（${pr.mergeMethod}）` : ''}${pr.draft ? ' (Draft・下書き)' : ''}\nレビュー: ${pr.review?.commitId === latest ? pr.review.result : pr.review && github.keepStaleApprovals ? `${pr.review.result}（古いコミット${pr.review.commitId}へのレビュー）` : '承認待ち'}\nCI: ${pr.checks?.commitId === latest ? pr.checks.status : '実行待ち'}${threadLines.length ? `\nスレッド: 未解決${(pr.threads ?? []).filter(thread => !thread.resolved).length}件\n${threadLines.join('\n')}` : ''}${ownerGroups.length ? `\nコードオーナー:\n${ownerGroups.map(group => `  ${groupLabel(group)}（${group.owners.some(approvedBy) ? '承認済み' : '承認待ち'}）`).join('\n')}` : ''}\n保護ルール: ${rules.join('・') || 'なし'}`);
   if (action === 'checks') return success(`CI: ${pr.checks?.commitId === latest ? pr.checks.status : 'pending'} (${latest})`);
   if (pr.status !== 'open') return fail('PRは開いていません。');
   if (action === 'edit') {
@@ -140,7 +164,7 @@ export function githubCommand(state: GitState, args: string[], simulated: boolea
     // Review/CI in this simulator are deliberately renewed when integration context changes.
     delete pr.review;
     delete pr.checks;
-    delete pr.approvals;
+    delete pr.reviews;
     return success(`PR #${number} の統合先を${base}へ変更しました。新しい統合先を確認し、レビューとCIを再実行してください。`);
   }
   if (action === 'ready') {
@@ -162,8 +186,11 @@ export function githubCommand(state: GitState, args: string[], simulated: boolea
   if (github.requireCI && (pr.checks?.commitId !== latest || pr.checks.status !== 'success')) return fail('最新コミットのCI成功が必要です。');
   const unresolved = (pr.threads ?? []).filter(thread => !thread.resolved);
   if (github.requireConversationResolution && unresolved.length) return fail(`未解決のスレッドが${unresolved.length}件あります（${unresolved.map(thread => `#${thread.id}`).join('、')}）。指摘に対応して解決してからマージしてください。`);
-  const missingOwners = owners.filter(owner => !approvedBy(owner));
-  if (missingOwners.length) return fail(`変更したファイルのコードオーナーの承認が必要です: ${missingOwners.join('、')}。統合先のCODEOWNERSで担当を確認できます。`);
+  // A named reviewer's request for changes stands until that reviewer approves, as on GitHub.
+  const requesting = Object.entries(pr.reviews ?? {}).filter(([, review]) => review.result === 'changes_requested').map(([name]) => name);
+  if (github.requireReview && requesting.length) return fail(`${requesting.join('、')}が修正を依頼しています。対応して承認を得てからマージしてください。`);
+  const missingOwners = ownerGroups.filter(group => !group.owners.some(approvedBy));
+  if (missingOwners.length) return fail(`変更したファイルのコードオーナーの承認が必要です（各行のオーナーのうち1人）: ${missingOwners.map(groupLabel).join('、')}。統合先のCODEOWNERSで担当を確認できます。`);
   // Find a common ancestor and merge file snapshots; do not drop target changes.
   const baseId = server.branches[pr.base];
   const common = mergeBase(server.commits, baseId, latest);

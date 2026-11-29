@@ -38,7 +38,7 @@ const matchesGoal = (currentState: GitState, scenario: Scenario, lastCommand?: s
     // Renaming the branch would keep the PR's commits under another name, so no local branch may point at them.
     if (expected.localBranchAbsent && (currentState.branches[expected.localBranchAbsent as string] !== undefined || Object.values(currentState.branches).includes(pr.headCommit))) return false;
     if (expected.threadsResolved && (pr.threads ?? []).some(thread => !thread.resolved)) return false;
-    if (expected.ownerApprovals && (expected.ownerApprovals as string[]).some(owner => pr.approvals?.[owner] !== latest)) return false;
+    if (expected.ownerApprovals && (expected.ownerApprovals as string[]).some(owner => pr.reviews?.[owner]?.result !== 'approved' || pr.reviews[owner].commitId !== latest)) return false;
     if (expected.localSynced && (!server?.branches[expected.localSynced as string] || currentState.branches[expected.localSynced as string] !== server.branches[expected.localSynced as string])) return false;
     return true;
   }

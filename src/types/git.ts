@@ -72,8 +72,8 @@ export interface GitState {
       checks?: { commitId: string; status: 'success' | 'failure' };
       /** Review threads on a line; ids are unique across pull requests. */
       threads?: { id: number; path: string; line: number; body: string; commitId: string; resolved: boolean }[];
-      /** Approvals by a named reviewer (a code owner): reviewer → approved commit. */
-      approvals?: Record<string, string>;
+      /** Reviews by a named reviewer (a code owner, say): the latest result and the commit it was given on. */
+      reviews?: Record<string, { commitId: string; result: 'approved' | 'changes_requested' }>;
     }>;
   };
   commits: Record<string, Commit>;

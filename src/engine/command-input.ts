@@ -68,11 +68,11 @@ export function validateCommandOptions(command: string, args: string[]): string 
     if (!argument.startsWith('-') || syntax.flags.includes(argument)) continue;
     const assignment = syntax.assignments?.find(prefix => argument.startsWith(prefix));
     if (assignment) {
-      if (argument.length === assignment.length) return `git ${command}: ${assignment} の値が必要です。`;
+      if (argument.length === assignment.length) return `${command.includes(' ') ? command : `git ${command}`}: ${assignment} の値が必要です。`;
       continue;
     }
     if (syntax.values?.includes(argument)) {
-      if (args[i + 1] === undefined) return `git ${command}: ${argument} の値が必要です。`;
+      if (args[i + 1] === undefined) return `${command.includes(' ') ? command : `git ${command}`}: ${argument} の値が必要です。`;
       i++;
       continue;
     }
