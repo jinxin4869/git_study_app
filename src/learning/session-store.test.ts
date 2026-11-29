@@ -37,6 +37,14 @@ describe('session and backup boundaries',()=>{
       expect(engine.getState().patchSession).toBeUndefined();expect(engine.getState().operation).toBeUndefined();
     }
   });
+  it('explains an over-long terminal or history instead of reporting a corrupt checkpoint',()=>{
+    const storage=new MemoryStorage(); const session=capture(new GitEngine());
+    const lines=Array.from({length:10001},()=>({type:'info' as const,content:'x'}));
+    expect(()=>saveSession(storage,{...session,output:lines},ids)).toThrow(/端末の出力が10,000行を超えた.*clear/);
+    expect(()=>saveSession(storage,{...session,history:Array(10001).fill('git status')},ids)).toThrow(/入力履歴が10,000件を超えた/);
+    expect(storage.data.size).toBe(0);
+    expect(()=>saveSession(storage,{...session,output:lines.slice(1)},ids)).not.toThrow();
+  });
   it('rejects cycles, dangling references, unknown versions, huge input and invalid operation data',()=>{
     const scenario=scenarios.find(item=>Object.keys(item.initialState?.commits??{}).length)!;
     const sample=capture(new GitEngine(scenario.initialState),scenario.id);
