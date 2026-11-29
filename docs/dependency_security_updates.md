@@ -186,3 +186,5 @@ ESLint 10（[#40](https://github.com/jinxin4869/git_study_app/pull/40)）は見�
 [#38](https://github.com/jinxin4869/git_study_app/pull/38)と同じく、diffを8.0.4から9.0.0へ上げました。このアプリは`diffLines`（コミットの差分）、`diffArrays`（行単位の3-way merge）、`createTwoFilesPatch`（画面の差分表示）を使っています。9.0の主な変更は、ES5対応の終了と、パッチの解析・出力（`parsePatch`・`formatPatch`）の修正です。
 
 画面の差分表示では、`--- a/<file>`・`+++ b/<file>`の末尾に付いていたタブが出なくなります。実Gitの`git diff`と同じ形です。行単位のmergeと実Gitの比較テストを含む単体テストに変化はありません。
+
+diff 9は型定義を同梱しているので、使われていなかった`@types/diff`を依存とライセンスの目録から外しました。あわせて、公開する一覧表（`public/licenses/README.md`）の直接依存の版が[#47](https://github.com/jinxin4869/git_study_app/pull/47)の更新前のままだったので、目録の更新で表もそろえ、`licenses:check`でずれを検出するようにしました。

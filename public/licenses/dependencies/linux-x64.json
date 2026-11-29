@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "profile": "linux-x64",
-  "lockSha256": "6fff0a66c0ecc5ae7cf3c6b3d5d429eb6ec5a85ca0e64d0639603c1b92cd7ce6",
+  "lockSha256": "65be083b8be9e136db0bfc632935a478f7a1509a90209485fa2bd461a19d1973",
   "packages": [
     {
       "location": "node_modules/@alloc/quick-lru",
@@ -1850,23 +1850,6 @@
       "notices": [
         {
           "source": "node_modules/@types/deep-eql/LICENSE",
-          "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
-        }
-      ]
-    },
-    {
-      "location": "node_modules/@types/diff",
-      "name": "@types/diff",
-      "version": "7.0.2",
-      "license": "MIT",
-      "development": false,
-      "optional": false,
-      "resolved": "https://registry.npmjs.org/@types/diff/-/diff-7.0.2.tgz",
-      "integrity": "sha512-JSWRMozjFKsGlEjiiKajUjIJVKuKdE3oVy2DNtK+fUo8q82nhFZ2CPQwicAIkXrofahDXrWJ7mjelvZphMS98Q==",
-      "evidence": "notices-collected",
-      "notices": [
-        {
-          "source": "node_modules/@types/diff/LICENSE",
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ]

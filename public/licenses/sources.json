@@ -27,14 +27,6 @@
   },
   "packages": [
     {
-      "name": "@types/diff",
-      "version": "7.0.2",
-      "license": "MIT",
-      "source": "node_modules/@types/diff/LICENSE",
-      "file": "public/licenses/packages/types-diff.txt",
-      "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
-    },
-    {
       "name": "canvas-confetti",
       "version": "1.9.4",
       "license": "ISC",

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -121,5 +122,21 @@ test('lists every stale upstream evidence entry in one message', () => {
     generate(root, 'test-profile');
     writeFileSync(join(root, 'public/licenses/upstream-evidence.json'), JSON.stringify({ packages: [{ name: 'alpha', version: '0.9.0' }, { name: 'optional-platform', version: '1.0.0' }] }));
     assert.throws(() => check(root), /Upstream evidence is stale: alpha, optional-platform/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+test('keeps the served README table in step with the direct dependency catalog', () => {
+  const root = fixture();
+  try {
+    mkdirSync(join(root, 'public/licenses/packages'), { recursive: true });
+    writeFileSync(join(root, 'public/licenses/packages/alpha.txt'), 'MIT\nCopyright Example\n');
+    const sha256 = createHash('sha256').update('MIT\nCopyright Example\n').digest('hex');
+    writeFileSync(join(root, 'public/licenses/sources.json'), JSON.stringify({ packages: [{ name: 'alpha', version: '1.0.0', license: 'MIT', source: 'node_modules/alpha/LICENSE', file: 'public/licenses/packages/alpha.txt', sha256 }], fonts: { licenses: [] } }));
+    writeFileSync(join(root, 'public/licenses/README.md'), '| Package | Version | License text |\n| --- | --- | --- |\n| alpha | 0.9.0 | [MIT](packages/alpha.txt) |\n');
+    refreshCatalog(root);
+    generate(root, 'test-profile');
+    assert.match(readFileSync(join(root, 'public/licenses/README.md'), 'utf8'), /\| alpha \| 1\.0\.0 \|/);
+    assert.equal(check(root), 1);
+    writeFileSync(join(root, 'public/licenses/README.md'), '| alpha | 0.9.0 | [MIT](packages/alpha.txt) |\n');
+    assert.throws(() => check(root), /README table is stale: alpha/);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
