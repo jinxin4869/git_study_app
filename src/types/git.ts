@@ -100,9 +100,8 @@ export interface Scenario {
   expectedFailures?: string[];
   initialState?: GitState; // If undefined, start with empty init
   goal: {
-    type: 'commit_count' | 'branch_exists' | 'merge_complete' | 'clean_working_tree' | 
-          'repo_initialized' | 'file_exists' | 'command_executed' | 'file_staged' | 
-          'file_modified' | 'file_committed' | 'file_missing' | 'stash_count' |
+    type: 'branch_exists' | 'merge_complete' | 'repo_initialized' | 'file_exists' | 'command_executed' |
+          'file_staged' | 'file_modified' | 'file_committed' |
           'state_matches' | 'conflict_present' | 'conflict_resolved' | 'github_state';
     params?: Record<string, unknown>;
   };

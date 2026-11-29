@@ -668,12 +668,6 @@ export class GitEngine {
     return null;
   }
 
-  private getHeadContent(path: string): string | undefined {
-     const headId = this.resolveHeadCommitId();
-     if (!headId) return undefined;
-    return this.state.commits[headId].tree[path];
-  }
-
   private init(): CommandResult {
     return { success: true, message: Object.keys(this.state.commits).length ? 'Reinitialized existing Git repository' : 'Initialized empty Git repository', newState: this.getState() };
   }
@@ -885,12 +879,6 @@ export class GitEngine {
     if (this.state.tags?.[reference]?.message) message = `tag ${reference}\n${this.state.tags[reference].message}\n` + message;
     for (const file of new Set([...Object.keys(parent), ...Object.keys(commit.tree)])) if (parent[file] !== commit.tree[file]) message += generateDiff(file, parent[file] ?? '', commit.tree[file] ?? '');
     return { success: true, message };
-  }
-
-  private isFileInHead(path: string): boolean {
-    const headId = this.resolveHeadCommitId();
-    if (!headId) return false;
-    return this.state.commits[headId].tree[path] !== undefined;
   }
 
   private resolveHeadCommitId(): string | null {
@@ -1176,18 +1164,17 @@ export class GitEngine {
   private fileOperation(command: string, args: string[]): CommandResult {
     if (command === 'rm') return this.removeFile(args);
     if (args.length !== 2) return { success: false, message: 'このアプリは git mv <一つのファイル> <新しい名前> に対応しています。' };
-    const cached = command === 'rm' && args.includes('--cached');
-    const [path, destination] = args.filter(arg => arg !== '--cached');
+    const [path, destination] = args;
     const tracked = indexTree(this.state)[path];
     if (isUnmerged(this.state, path)) return { success: false, message: '移動する前に競合を解消してstageしてください。' };
     if (tracked === undefined) return { success: false, message: 'Specify a tracked file.' };
-    if (!cached && this.state.workingDirectory[path] !== tracked) return { success: false, message: 'File has local changes; stage or restore them first.' };
+    if (this.state.workingDirectory[path] !== tracked) return { success: false, message: 'File has local changes; stage or restore them first.' };
     if (command === 'mv' && (!destination || this.state.workingDirectory[destination] !== undefined)) return { success: false, message: 'Specify a new destination.' };
     if (command === 'mv') {
       this.state.workingDirectory[destination] = tracked;
       this.state.index[destination] = { path: destination, status: 'staged', content: tracked };
     }
-    if (!cached) delete this.state.workingDirectory[path];
+    delete this.state.workingDirectory[path];
     this.state.index[path] = { path, status: 'deleted' };
     return { success: true, message: '', newState: this.getState() };
   }
