@@ -6,6 +6,29 @@ import { diffLines } from 'diff';
 import { fileStates } from './file-states';
 import { unsupportedArgument } from './command-input';
 
+/** git grep: substring search in tracked working-tree files, optionally limited to paths after --. */
+function grep(state: GitState, args: string[]): CommandResult {
+  const separator = args.indexOf('--');
+  const options = separator < 0 ? args : args.slice(0, separator);
+  const paths = separator < 0 ? [] : args.slice(separator + 1);
+  const words = options.filter(arg => !arg.startsWith('-'));
+  if (words.length !== 1) return { success: false, message: 'このアプリは git grep [-n] [-i] [-l] <文字列> [-- <パス...>] に対応しています。' };
+  const ignoreCase = options.includes('-i');
+  const needle = ignoreCase ? words[0].toLowerCase() : words[0];
+  const within = (path: string) => !paths.length || paths.some(prefix => path === prefix || path.startsWith(prefix.replace(/\/?$/, '/')));
+  const lines: string[] = [];
+  for (const path of Object.keys(indexTree(state)).sort()) {
+    const content = state.workingDirectory[path];
+    if (content === undefined || !inSparseScope(state, path) || !within(path)) continue;
+    const hits = content.split('\n').flatMap((line, index) => (ignoreCase ? line.toLowerCase() : line).includes(needle) ? [{ number: index + 1, line }] : []);
+    if (!hits.length) continue;
+    if (options.includes('-l')) lines.push(path);
+    else lines.push(...hits.map(hit => options.includes('-n') ? `${path}:${hit.number}:${hit.line}` : `${path}:${hit.line}`));
+  }
+  // Like real Git's exit status 1, no match is reported as an unsuccessful search.
+  return lines.length ? { success: true, message: lines.join('\n') } : { success: false, message: '一致する行はありません。' };
+}
+
 /** HEAD's commit id, or null for an unborn branch (the engine's own resolveHeadCommitId semantics). */
 const headCommitId = (state: GitState): string | null => headId(state) || null;
 
@@ -138,7 +161,7 @@ function blame(state: GitState, args: string[]): CommandResult {
   return { success: true, message: lines(previous).map((line, i) => `${origins[i]} (${state.commits[origins[i]]?.author ?? 'User'} ${i + 1}) ${line.trimEnd()}`).join('\n') };
 }
 
-export const READ_ONLY_COMMANDS: ReadonlySet<string> = new Set(['status', 'log', 'show', 'diff', 'blame', 'reflog']);
+export const READ_ONLY_COMMANDS: ReadonlySet<string> = new Set(['status', 'log', 'show', 'diff', 'blame', 'reflog', 'grep']);
 
 /** Read-only commands. They never change `state`; anything else returns undefined for the engine to handle. */
 export function inspectCommand(state: GitState, command: string, args: string[]): CommandResult | undefined {
@@ -148,6 +171,7 @@ export function inspectCommand(state: GitState, command: string, args: string[])
     case 'show': return show(state, args);
     case 'diff': return diff(state, args);
     case 'blame': return blame(state, args);
+    case 'grep': return grep(state, args);
     case 'reflog':
       if (args.length) return { success: false, message: 'このアプリは引数なしのgit reflogに対応しています。' };
       return { success: true, message: (state.reflog ?? []).map((entry, i) => `${entry.id} HEAD@{${i}}: ${entry.command}`).join('\n') };

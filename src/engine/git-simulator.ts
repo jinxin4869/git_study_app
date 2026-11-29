@@ -984,7 +984,21 @@ export class GitEngine {
       this.state.index = dictionary();
       if (remaining.length === 0 && !interactive) return { success: true, message: onto === undefined ? 'Fast-forward.' : 'Successfully rebased.', newState: this.state };
     } else {
-      const resolved = targets.map(arg => resolveRevision(this.state, arg));
+      // A..B means the commits after A up to B, following first parents. cherry-pick applies them oldest first;
+      // revert applies them newest first, as real Git does to avoid conflicting with the later changes.
+      const resolved: (string | undefined)[] = [];
+      for (const arg of targets) {
+        if (arg.includes('...')) return { success: false, message: `${arg}: A...B（対称差）には対応していません。A..Bで指定してください。` };
+        const range = arg.match(/^(.+?)\.\.(.+)$/);
+        if (!range) { resolved.push(resolveRevision(this.state, arg)); continue; }
+        const from = resolveRevision(this.state, range[1]);
+        const to = resolveRevision(this.state, range[2]);
+        if (!from || !to) { resolved.push(undefined); continue; }
+        const picked: string[] = [];
+        for (let id: string | undefined = to; id && this.state.commits[id] && !isAncestor(this.state.commits, id, from); id = this.state.commits[id].parents[0]) picked.push(id);
+        if (!picked.length) return { success: false, message: `${arg}: 範囲にコミットがありません。` };
+        resolved.push(...(kind === 'revert' ? picked : picked.reverse()));
+      }
       if (resolved.some(id => !id)) return { success: false, message: 'Commit not found.' };
       remaining = resolved as string[];
       if (remaining.some(id => this.state.commits[id].parents.length > 1)) return { success: false, message: 'Merge commits require a mainline choice; select a single-parent commit in this simulator.' };

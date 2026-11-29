@@ -127,3 +127,41 @@ describe('GitEngine: cherry-pick and revert', () => {
     });
   });
 });
+
+describe('cherry-pick and revert of a range', () => {
+  const engine = async () => {
+    const { scenarios } = await import('./scenarios');
+    return new GitEngine(scenarios.find(item => item.id === 'history-pick-range')!.initialState);
+  };
+  const messages = (state: ReturnType<GitEngine['getState']>, count: number) => {
+    const list: string[] = [];
+    for (let id = state.branches[state.HEAD.value]; id && list.length < count; id = state.commits[id].parents[0]) list.push(state.commits[id].message);
+    return list;
+  };
+
+  it('picks the commits after A up to B, oldest first, and leaves A itself out', async () => {
+    const git = await engine();
+    expect(git.execute('git cherry-pick c2..c4').success).toBe(true);
+    const state = git.getState();
+    expect(messages(state, 4)).toEqual(['Fix parser output', 'Fix parser crash', 'Release notes', 'Add parser']);
+    expect(state.workingDirectory['feature.ts']).toBeUndefined();
+  });
+
+  it('reverts a range newest first, like real Git', async () => {
+    const git = await engine();
+    git.execute('git switch main');
+    expect(git.execute('git revert c3..c5').success).toBe(true);
+    expect(messages(git.getState(), 2)).toEqual(['Revert "Fix parser output"', 'Revert "New feature"']);
+  });
+
+  it('names A...B as unsupported rather than as a missing commit', async () => {
+    expect((await engine()).execute('git cherry-pick c2...c4').message).toBe('c2...c4: A...B（対称差）には対応していません。A..Bで指定してください。');
+  });
+
+  it('rejects an empty range without changing anything', async () => {
+    const git = await engine();
+    const before = git.getState();
+    expect(git.execute('git cherry-pick c4..c3')).toMatchObject({ success: false, message: 'c4..c3: 範囲にコミットがありません。' });
+    expect(git.getState()).toEqual(before);
+  });
+});
