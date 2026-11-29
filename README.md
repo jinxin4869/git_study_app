@@ -178,7 +178,7 @@ npm run test:e2e:report
 
 ChromiumのPC・スマホ・狭いスマホ・タブレットの4サイズと、FirefoxのPC・WebKitのスマホサイズで、検索・やり直し、競合解決、対話的rebase、部分ステージ、模擬PRの承認・CIを確認します。保存・再開・破損・削除・複数タブ、段階ヒント、合成IMEイベント、通知とフォーカスも確認します。実機IME・実スクリーンリーダー・実Safariは別途確認が必要です。フッターの重なり、HEADラベル、過去ログの追従停止とページ位置の保持、動きを減らす設定、文字サイズ200%・横向き・強制カラーも検証します。axe-coreでホーム、ヒント、達成、競合、保存エラーの5状態を検査します。自動検査だけでアクセシビリティの適合を保証しません。画像と失敗時のトレースは `test-results/`、HTMLレポートは `playwright-report/` に出力します。
 
-GitHub ActionsではmainへのpushとPRごとに、lint・型チェック・ユニットテスト・本番ビルド・E2Eテストを実行します。レポートは14日間保存します。
+GitHub ActionsではmainへのpushとPRごとに、lint・型チェック・ユニットテスト・本番ビルド・E2Eテストを実行します。E2Eは`@playwright/test`と同じ版の公式Playwrightコンテナで実行し、レポートは14日間保存します。ライセンス記録の整合性は別のジョブで検査します。依存を更新したPRでライセンス記録が古くても、テストの結果は出ます。
 
 公開環境の主要経路は `npm run test:e2e:production` で別途確認します。通常E2Eはlocalhost、本番smokeは公開URLを使います。公開と復旧の手順は [公開確認と戻し方](docs/release_runbook.md) を参照してください。
 

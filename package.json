@@ -29,6 +29,7 @@
     "lab": "node scripts/real-git-lab.mjs",
     "licenses:inventory": "node scripts/license-inventory.mjs",
     "licenses:check": "node scripts/license-inventory.mjs --check",
+    "licenses:refresh": "sh scripts/license-inventory-all.sh",
     "test:licenses": "node --test scripts/license-inventory.test.mjs"
   },
   "dependencies": {

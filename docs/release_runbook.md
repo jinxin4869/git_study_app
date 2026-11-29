@@ -42,7 +42,7 @@ PRODUCTION_BASE_URL=https://git-study-app.vercel.app npm run test:e2e:production
 
 ## 継続保守
 
-Dependabotはnpm/GitHub Actionsの更新を月次で通知する。npmのminor/patchをまとめ、majorは互換性を別にレビューする。PRごとに通常チェックをすべて実行する。Actionsの実行用NodeとアプリのNode 22は別である。
+Dependabotはnpm/GitHub Actionsの更新を月次で通知する。npmのminor/patchをまとめ、majorは互換性を別にレビューする。PRごとに通常チェックをすべて実行する。lockfileが変わるとライセンス記録のジョブが失敗するので、macOS/ARMで`npm run licenses:refresh`を実行して一覧を更新する（[手順](dependency_license_audit.md#維持する手順)）。Actionsの実行用NodeとアプリのNode 22は別である。
 
 月次と依存更新時に本番/全依存の監査、eslint pluginのpeerDependencies、Actions告知を確認する。実行コマンド・結果の判定・更新条件は [依存更新記録の最新節](dependency_security_updates.md#依存更新pr取込後の再監査2026-10-04-jst)。npm 10の監査endpointエラー時は記載のnpm 11 CLIを使い、エラーを0件と扱わない。未修正bracesのHigh 5経路は、件数を減らすためのダウングレードや検査の無効化で隠さない。次回月次確認目安は2026-11。通常の公開smokeは明示実行とし、外部学習ログ収集・有料監視サービスを導入しない。
 

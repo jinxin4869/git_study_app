@@ -10,12 +10,45 @@ permissions:
 
 concurrency:
   group: tests-${{ github.ref }}
-  cancel-in-progress: true
+  # Keep every main commit's result; only superseded PR pushes are cancelled.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Separate job: a dependency update that only needs regenerated inventories still gets test results.
+  licenses:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm run licenses:check
+      - run: npm run test:licenses
+
+  playwright-version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        # A separate assignment makes a failed lookup stop the step instead of producing an empty tag.
+        run: |
+          version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
   verify:
+    needs: playwright-version
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # The official image ships browsers and OS libraries, so no apt mirror is involved.
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.playwright-version.outputs.version }}-noble
+    env:
+      # Firefox refuses to start as root when HOME belongs to another user.
+      HOME: /root
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -23,12 +56,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run licenses:check
-      - run: npm run test:licenses
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
-      - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run build
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v7
