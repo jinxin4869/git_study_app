@@ -6,7 +6,7 @@ READMEとアプリの演習・対応コマンドを拡充し、Git操作、チ�
 
 ## 現在の状態
 
-初期の7章・39演習と実務向け追加100演習に、誤操作からの復旧3課題・ヒントなし総合2課題・PR統合先変更1課題・PRのsquash/rebase merge 2課題・fixupとautosquash・rebase --ontoの2課題・範囲のcherry-pickとgit grepの2課題・PRの保護ルール2課題・レビューのスレッドとCODEOWNERSの2課題・CIの失敗ログと再実行の2課題を加え、現在は157演習です。演習の一覧はREADMEに掲載しています。各演習には実行可能な解答手順を持たせています。
+初期の7章・39演習と実務向け追加100演習に、誤操作からの復旧3課題・ヒントなし総合2課題・PR統合先変更1課題・PRのsquash/rebase merge 2課題・fixupとautosquash・rebase --ontoの2課題・範囲のcherry-pickとgit grepの2課題・PRの保護ルール2課題・レビューのスレッドとCODEOWNERSの2課題・CIの失敗ログと再実行の2課題・Forkとupstreamの3課題・接続先の問題の2課題・rerereの2課題・range-diffの1課題を加え、現在は165演習です。演習の一覧はREADMEに掲載しています。各演習には実行可能な解答手順を持たせています。
 
 リモートでは、他メンバーの更新を用意した仮想サーバーを使い、pushの拒否からfetch・統合・再pushまでを練習できます。履歴操作では、rebase、cherry-pick、revert、reflog、タグを扱います。競合時には、解消して--continueする方法と--abortで元へ戻す方法を個別に学びます。
 
@@ -37,11 +37,11 @@ GitHub模擬環境では、PR作成からレビュー修正・CI失敗対応・�
 | 2. 変更を記録 | レビューしやすい変更を作る | ファイル作成／内容編集／diffで未ステージ差分確認／一ファイルをadd／複数ファイルをadd／diff --stagedで記録対象確認／commit／変更の一部だけをadd -p／ステージ後に再編集／rmで削除／mvで名前変更／変更を目的別に分けてコミット |
 | 3. 履歴を読む | 変更理由を調べる | log／log --oneline／log --graph --all／showで一コミット確認／二コミット間のdiff／ファイル単位の履歴／メッセージ検索／blameで行の由来を確認 |
 | 4. ブランチ | 機能開発を並行する | branchで作成／switchで移動／switch -cで作成と移動／一覧と現在位置の確認／名前変更／統合済みブランチ削除／未統合削除の拒否／未コミット変更がある切り替え／Detached HEADで過去を調査／Detached HEADのコミットをブランチに保存 |
-| 5. マージ | 完了した機能を統合する | 統合先への移動／fast-forward／分岐後のマージコミット／--no-ff／--ff-onlyの拒否／同じファイルの競合を発生／競合ファイルの確認／双方の変更を残して解消／解消をaddして完了／merge --abortで開始前へ戻る／ファイル削除と編集の競合 |
-| 6. リモート | 他のメンバーと変更を共有する | remote一覧／remote add／URL変更／fetch／ローカルとリモート追跡ブランチの違い／初回pushとupstream／通常push／pullでfast-forward／リモート側の更新でpush拒否／取得して統合後に再push／pull --rebase／リモートブランチの取得と追跡／削除済み追跡ブランチのprune |
+| 5. マージ | 完了した機能を統合する | 統合先への移動／fast-forward／分岐後のマージコミット／--no-ff／--ff-onlyの拒否／同じファイルの競合を発生／競合ファイルの確認／双方の変更を残して解消／解消をaddして完了／merge --abortで開始前へ戻る／ファイル削除と編集の競合／rerereで解決を記録して再利用 |
+| 6. リモート | 他のメンバーと変更を共有する | remote一覧／remote add／URL変更／fetch／ローカルとリモート追跡ブランチの違い／初回pushとupstream／通常push／pullでfast-forward／リモート側の更新でpush拒否／取得して統合後に再push／pull --rebase／リモートブランチの取得と追跡／削除済み追跡ブランチのprune／Fork元をupstreamとして登録・forkの同期・Fork元の最新から修正ブランチ／Repository not foundとHTTPSの認証失敗の切り分け |
 | 7. 作業を退避 | 機能開発中に緊急対応する | stash push／stash list／stash show／stash apply／stash pop／applyとpopの保存件数の違い／複数のstashから選択／未追跡ファイルも退避／stash drop／復元時の競合を解消 |
 | 8. 取り消し | 間違った編集・コミットを直す | restoreで未ステージ変更を戻す／restore --stagedでステージ解除／ファイル単位の取り消し／reset --soft／reset --mixed／reset --hard／三方式のHEAD・index・作業ツリーを比較／commit --amendでメッセージ修正／amendで追加漏れを修正／共有済み変更をrevert／revertの競合を解消・中断 |
-| 9. 履歴を整理 | レビュー前にコミットを整える | 最新mainへrebase／mergeとの履歴比較／rebaseの競合解消／rebase --continue／rebase --abort／対話的rebaseでreword／squash／fixup／並び替え／一コミットを分割／commit --fixupとrebase -i --autosquash／rebase --ontoで分岐元を付け替え／共有ブランチを書き換える影響を確認／force-with-leaseで想定外の更新を拒否 |
+| 9. 履歴を整理 | レビュー前にコミットを整える | 最新mainへrebase／mergeとの履歴比較／rebaseの競合解消／rebase --continue／rebase --abort／対話的rebaseでreword／squash／fixup／並び替え／一コミットを分割／commit --fixupとrebase -i --autosquash／rebase --ontoで分岐元を付け替え／共有ブランチを書き換える影響を確認／force-with-leaseで想定外の更新を拒否／range-diffでrebaseの前後を比較 |
 | 10. 修正を移植・復旧 | 修正を別系統へ適用する | cherry-pickで一コミット移植／複数コミット移植／範囲（A..B）で連続したコミットを移植／移植時の競合解消／cherry-pick --abort／reflogでHEAD移動を確認／resetで外れたコミットを救出／削除したブランチを復元／コミット済みの変更を参照から救出 |
 | 11. 調査・リリース | 不具合の導入箇所とリリースを管理する | git grepで作業ツリーを検索／bisect start／good・badの指定／候補を検証／原因特定／bisect reset／軽量tag／注釈付きtag／タグ一覧・内容確認／タグのpush／タグから保守ブランチ作成 |
 | 12. 並行作業・特殊構成 | 大きなプロジェクトで作業する | worktree追加／別worktreeで緊急修正／一覧・削除／sparse-checkoutで対象を限定／submodule取得・初期化／submodule更新と親リポジトリへの記録／Git LFSの対象設定とポインタの理解 |
@@ -91,7 +91,7 @@ size 12345
 | 4 | 総合演習と特殊構成を追加 | 最初から最後まで実行でき、必要な変更が失われず、リセットして繰り返せる |
 | 5 | 学習画面とREADMEを整理 | コース・キーワードから演習を探せ、未実装項目が実装済みと誤解されない |
 
-コマンドごとの検証に加え、全157演習の初期状態から解答を実行して達成を確認する自動テストがあります。新規演習は繰り返し実行・初期状態の独立性も検証します。誤った操作による達成、承認・CIの期限切れ、競合の中断、未追跡ファイルの保持なども確認します。
+コマンドごとの検証に加え、全165演習の初期状態から解答を実行して達成を確認する自動テストがあります。新規演習は繰り返し実行・初期状態の独立性も検証します。誤った操作による達成、承認・CIの期限切れ、競合の中断、未追跡ファイルの保持なども確認します。
 
 ## 合意した範囲
 
