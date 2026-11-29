@@ -83,6 +83,17 @@ describe('versioned browser learning records', () => {
     storage.setItem(`${PROGRESS_PREFIX}hint:one`, JSON.stringify({ version: 1, id: 'one', level }));
     expect(store.snapshot().hints.size).toBe(0);
   });
+  it('deletes only the free-practice checkpoint when asked for free practice', () => {
+    const { store, storage } = create();
+    store.complete('one', 1); store.reveal('one', 2);
+    storage.data.set(`${PROGRESS_PREFIX}session:free`, '{"version":1}');
+    storage.data.set(`${PROGRESS_PREFIX}session:one`, '{"version":1}');
+    expect(store.clear('')).toBe('演習IDが無効です。');
+    expect(storage.data.size).toBe(4);
+    expect(store.clear(null)).toBeNull();
+    expect([...storage.data.keys()].sort()).toEqual([`${PROGRESS_PREFIX}complete:one`, `${PROGRESS_PREFIX}hint:one`, `${PROGRESS_PREFIX}session:one`].sort());
+  });
+
   it('keeps future data intact until explicit deletion', () => {
     const { store, storage } = create();
     const future = '{"version":2,"important":"keep"}';
