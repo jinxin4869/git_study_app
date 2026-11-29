@@ -24,3 +24,20 @@ export const interactiveScenarios: Scenario[] = [
     { historyMessages: ['Docs', 'App', 'Initial'], historyTrees: [{ 'app.ts': 'version 2', 'README.md': 'Docs' }, { 'app.ts': 'version 2', 'README.md': null }], tree: c3.tree }, ['git rebase -i HEAD~1', 'simulate rebase todo "edit c2"', 'git rebase --continue', 'git reset --mixed HEAD~1', 'git add app.ts', 'git commit -m "App"', 'git add README.md', 'git commit -m "Docs"', 'git rebase --continue'],
     { commits: { c1, c2: { ...c2, tree: c3.tree } }, branches: { main: 'c2' }, workingDirectory: c3.tree })
 ];
+
+// A fix for Feature waits in the working tree; commit --fixup records it so --autosquash can fold it back in.
+interactiveScenarios.push(lesson('interactive-autosquash', 'fixupコミットを自動でまとめる', 'app.tsの修正はFeatureの直し忘れです。git commit --fixupでFeatureへの修正として記録し、git rebase -i --autosquashでFeatureにまとめてください。Docsはそのまま残します。',
+  { historyMessages: ['Docs', 'Feature', 'Initial'], historyTrees: [{ 'app.ts': 'version 2 fixed', 'README.md': 'Docs' }, { 'app.ts': 'version 2 fixed', 'README.md': null }], tree: { 'app.ts': 'version 2 fixed', 'README.md': 'Docs' } },
+  ['git add app.ts', 'git commit --fixup c2', 'git rebase -i --autosquash HEAD~3', 'git rebase --continue'],
+  { workingDirectory: { 'app.ts': 'version 2 fixed', 'README.md': 'Docs' } }));
+
+// feature-b was started on top of feature-a, which will not be merged; only feature-b's own commit should move.
+const experiment: Commit = { ...c1, id: 'c2', message: 'Experiment', parents: ['c1'], tree: { ...c1.tree, 'experiment.ts': 'try' } };
+const login: Commit = { ...c1, id: 'c3', message: 'Login', parents: ['c2'], tree: { ...experiment.tree, 'login.ts': 'login' } };
+interactiveScenarios.push({
+  id: 'interactive-rebase-onto', title: '別のブランチから分かれた作業だけを移す', category: '履歴整理・対話的rebase', difficulty: 'advanced',
+  description: 'feature-bは、採用しないfeature-aのExperimentの上で作り始めてしまいました。git rebase --onto main feature-aで、feature-bのLoginだけをmainの上へ移してください。experiment.tsは含めません。',
+  initialState: { ...JSON.parse(JSON.stringify(base)), commits: { c1, c2: experiment, c3: login }, branches: { main: 'c1', 'feature-a': 'c2', 'feature-b': 'c3' }, HEAD: { type: 'branch', value: 'feature-b' }, workingDirectory: { ...login.tree } },
+  goal: { type: 'state_matches', params: { operation: null, branch: 'feature-b', historyMessages: ['Login', 'Initial'], tree: { 'app.ts': 'version 1', 'login.ts': 'login', 'experiment.ts': null } } },
+  solution: ['git rebase --onto main feature-a'], hints: ['`git rebase --onto main feature-a`'],
+});

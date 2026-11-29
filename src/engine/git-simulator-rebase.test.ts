@@ -122,3 +122,101 @@ describe('GitEngine: rebase', () => {
     expect(result.message).toContain('Conflict detected');
   });
 });
+
+describe('GitEngine: fixup, autosquash and --onto', () => {
+  const setup = () => {
+    const engine = new GitEngine();
+    for (const command of ['git init', 'echo "1" > app.ts', 'git add .', 'git commit -m "Initial"', 'echo "2" > app.ts', 'git add .', 'git commit -m "Feature"', 'echo "docs" > README.md', 'git add .', 'git commit -m "Docs"']) engine.execute(command);
+    return engine;
+  };
+  const messages = (engine: GitEngine) => {
+    const state = engine.getState();
+    const out: string[] = [];
+    for (let id: string | undefined = state.branches[state.HEAD.value]; id; id = state.commits[id].parents[0]) out.push(state.commits[id].message);
+    return out;
+  };
+
+  it('records a fixup commit from the target subject and rejects mixing it with -m or --amend', () => {
+    const engine = setup();
+    engine.execute('echo "2 fixed" > app.ts');
+    engine.execute('git add app.ts');
+    expect(engine.execute('git commit --fixup HEAD~1 -m "other"').success).toBe(false);
+    expect(engine.execute('git commit --fixup nowhere').message).toBe('Commit not found.');
+    expect(engine.execute('git commit --fixup HEAD~1').success).toBe(true);
+    expect(messages(engine)[0]).toBe('fixup! Feature');
+  });
+
+  it('places fixes after their target in order and folds them in on --continue', () => {
+    const engine = setup();
+    for (const [content, target] of [['2 fixed', 'HEAD~1'], ['2 fixed again', 'HEAD~2']]) {
+      engine.execute(`echo "${content}" > app.ts`);
+      engine.execute('git add app.ts');
+      engine.execute(`git commit --fixup ${target}`);
+    }
+    expect(engine.execute('git rebase --autosquash HEAD~4').success).toBe(false);
+    expect(engine.execute('git rebase -i --autosquash HEAD~4').success).toBe(true);
+    const todo = engine.getState().operation!.todo!.split('\n').map(line => line.split(' ').slice(0, 1).concat(line.split(' ').slice(2).join(' ')).join(' '));
+    expect(todo).toEqual(['pick Feature', 'fixup fixup! Feature', 'fixup fixup! Feature', 'pick Docs']);
+    expect(engine.execute('git rebase --continue').success).toBe(true);
+    expect(messages(engine)).toEqual(['Docs', 'Feature', 'Initial']);
+    expect(engine.getState().workingDirectory['app.ts']).toBe('2 fixed again');
+  });
+
+  it('moves only the commits after the old base with --onto and requires the old base', () => {
+    const engine = new GitEngine();
+    for (const command of ['git init', 'echo "1" > app.ts', 'git add .', 'git commit -m "Initial"', 'git switch -c feature-a', 'echo "try" > experiment.ts', 'git add .', 'git commit -m "Experiment"', 'git switch -c feature-b', 'echo "login" > login.ts', 'git add .', 'git commit -m "Login"']) engine.execute(command);
+    const before = engine.getState().branches['feature-b'];
+    expect(engine.execute('git rebase --onto main').success).toBe(false);
+    expect(engine.execute('git rebase --onto main feature-a').success).toBe(true);
+    expect(messages(engine)).toEqual(['Login', 'Initial']);
+    expect(engine.getState().workingDirectory['experiment.ts']).toBeUndefined();
+    expect(engine.getState().branches['feature-b']).not.toBe(before);
+  });
+});
+
+describe('GitEngine: autosquash and --onto edge cases', () => {
+  const run = (engine: GitEngine, commands: string[]) => commands.forEach(command => engine.execute(command));
+  const base = () => {
+    const engine = new GitEngine();
+    run(engine, ['git init', 'echo "1" > app.ts', 'git add .', 'git commit -m "Initial"', 'echo "2" > app.ts', 'git add .', 'git commit -m "Feature"']);
+    return engine;
+  };
+  const todo = (engine: GitEngine) => engine.getState().operation!.todo!.split('\n').map(line => `${line.split(' ')[0]} ${line.split(' ').slice(2).join(' ')}`);
+
+  it('keeps each todo line to the subject so a message body does not break --continue', () => {
+    const engine = base();
+    run(engine, ['echo "3" > app.ts', 'git add .', 'git commit -m "squash! Feature" -m "Explain the fix"', 'git rebase -i --autosquash HEAD~2']);
+    expect(todo(engine)).toEqual(['pick Feature', 'squash squash! Feature']);
+    expect(engine.execute('git rebase --continue').success).toBe(true);
+    const state = engine.getState();
+    expect(state.commits[state.branches.main].message).toBe('Feature\n\nExplain the fix');
+  });
+
+  it('files a nested fixup under the commit it finally names, in the order recorded', () => {
+    const engine = base();
+    run(engine, ['echo "2a" > app.ts', 'git add .', 'git commit --fixup=HEAD', 'echo "2b" > app.ts', 'git add .', 'git commit --fixup HEAD', 'echo "2c" > app.ts', 'git add .', 'git commit --fixup HEAD~2']);
+    expect(engine.getState().commits[engine.getState().branches.main].message).toBe('fixup! Feature');
+    run(engine, ['git rebase -i --autosquash HEAD~4']);
+    expect(todo(engine)).toEqual(['pick Feature', 'fixup fixup! Feature', 'fixup fixup! fixup! Feature', 'fixup fixup! Feature']);
+    expect(engine.execute('git rebase --continue').success).toBe(true);
+    expect(engine.getState().workingDirectory['app.ts']).toBe('2c');
+  });
+
+  it('leaves the history alone when --onto would not move anything, and accepts --onto=', () => {
+    const engine = base();
+    run(engine, ['git switch -c feature', 'echo "x" > x.ts', 'git add .', 'git commit -m "X"']);
+    const before = engine.getState().branches.feature;
+    expect(engine.execute('git rebase --onto main main').message).toBe('Already up to date.');
+    expect(engine.getState().branches.feature).toBe(before);
+    expect(engine.execute('git rebase --onto=HEAD~2 main').success).toBe(true);
+    expect(engine.getState().commits[engine.getState().branches.feature].parents).toEqual([engine.getState().commits[engine.getState().branches.main].parents[0]]);
+  });
+
+  it('says Successfully rebased when --onto drops every commit', () => {
+    const engine = base();
+    run(engine, ['git switch -c feature', 'echo "x" > x.ts', 'git add .', 'git commit -m "X"']);
+    // Nothing lies after feature itself, so feature moves back to main and X is dropped, as in real Git.
+    expect(engine.execute('git rebase --onto main feature').message).toBe('Successfully rebased.');
+    expect(engine.getState().branches.feature).toBe(engine.getState().branches.main);
+  });
+});
