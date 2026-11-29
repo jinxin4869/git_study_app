@@ -81,14 +81,15 @@ export class GitEngine {
       return { success: false, message: '競合の状態が変わりました。ファイルを開き直して確認してください。' };
     }
     this.touch(session.path, content);
-    return { success: true, message: `Resolved conflict in ${session.path}`, newState: this.state };
+    // Public and outside execute, so callers get their own copy rather than the live state.
+    return { success: true, message: `Resolved conflict in ${session.path}`, newState: this.getState() };
   }
 
   public setRebaseTodo(todo: string): CommandResult {
     if (this.state.operation?.awaiting !== 'todo') return { success: false, message: 'No rebase todo editor is open.' };
     if (this.state.operation.todo !== todo) this.revision++;
     this.state.operation.todo = todo;
-    return { success: true, message: '', newState: this.state };
+    return { success: true, message: '', newState: this.getState() };
   }
 
   /**
@@ -96,7 +97,8 @@ export class GitEngine {
    * @param command The full command string (e.g., "git commit -m 'msg'")
    */
   public execute(command: string): CommandResult {
-    // Read-only commands never change the state (inspect-commands.test.ts freezes it to check), so they skip the
+    // Read-only commands do not change the state (inspect-commands.test.ts runs every form against frozen state in
+    // every lesson), so they skip the
     // rollback copy, normalisation and change detection that dominate the cost on long histories.
     if (isReadOnlyCommand(command)) {
       try { return this.executeCommand(command); }

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { inspectCommand } from './inspect-commands';
+import { inspectCommand, READ_ONLY_COMMANDS } from './inspect-commands';
+import { advancedCommand } from './advanced-simulator';
+import { supportedCommands } from './command-input';
+import type { GitState } from '@/types/git';
 import { GitEngine } from './git-simulator';
 import { scenarios } from './scenarios';
 
@@ -49,3 +52,48 @@ describe('engine fast path for read-only commands', () => {
     expect(target.getState().branches.topic).not.toBe('changed');
   });
 });
+
+describe('the read-only list matches what the engine treats as read-only', () => {
+  const unexpected = '予期しないエラー';
+  const internal = (engine: GitEngine) => (engine as unknown as { state: GitState }).state;
+  const forms = ['git status', 'git status --ignored', 'git log', 'git log --oneline --graph --all', 'git log --grep x', 'git log -- app.ts', 'git show', 'git show HEAD', 'git show HEAD:app.ts', 'git diff', 'git diff --cached', 'git diff HEAD', 'git diff --name-only', 'git blame app.ts', 'git reflog', 'git help', 'git help status', 'git status --help', 'help', 'ls'];
+
+  it('runs every read-only form through execute against frozen state in every lesson', () => {
+    for (const scenario of scenarios) {
+      const engine = new GitEngine(scenario.initialState);
+      freeze(internal(engine));
+      for (const command of forms) expect(engine.execute(command).message, `${scenario.id}: ${command}`).not.toContain(unexpected);
+    }
+  });
+
+  it('keeps a frozen state during a partial-staging session too', () => {
+    const scenario = scenarios.find(item => item.solution?.some(step => step.startsWith('git add -p')))!;
+    const engine = new GitEngine(scenario.initialState);
+    expect(engine.execute(scenario.solution!.find(step => step.startsWith('git add -p'))!).success).toBe(true);
+    freeze(internal(engine));
+    expect(engine.execute('git status').message).not.toContain(unexpected);
+  });
+
+  it('lists exactly the commands inspectCommand handles, none of which advancedCommand claims', () => {
+    const state = new GitEngine().getState();
+    for (const command of supportedCommands) {
+      expect(inspectCommand(state, command, []) !== undefined, command).toBe(READ_ONLY_COMMANDS.has(command));
+      if (READ_ONLY_COMMANDS.has(command)) expect(advancedCommand(cloneState(state), command, []), command).toBeUndefined();
+    }
+  });
+
+  it('gives public calls outside execute their own copy of the state', () => {
+    const conflicted = new GitEngine(scenarios.find(item => item.id === 'level-7-1')!.initialState);
+    conflicted.execute('git merge feature');
+    const resolved = conflicted.resolveConflict(conflicted.openConflictResolution('index.html')!, 'fixed');
+    resolved.newState!.workingDirectory['index.html'] = 'tampered';
+    expect(conflicted.getState().workingDirectory['index.html']).toBe('fixed');
+
+    const rebasing = new GitEngine(scenarios.find(item => item.id === 'interactive-squash')!.initialState);
+    rebasing.execute('git rebase -i HEAD~2');
+    const todo = rebasing.setRebaseTodo('pick c2\nsquash c3');
+    todo.newState!.operation!.todo = 'tampered';
+    expect(rebasing.getState().operation!.todo).toBe('pick c2\nsquash c3');
+  });
+});
+const cloneState = (state: GitState) => JSON.parse(JSON.stringify(state)) as GitState;

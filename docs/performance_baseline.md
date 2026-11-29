@@ -6,11 +6,12 @@
 
 `benchmarks/scaling.bench.ts`で100・500・1,000コミットの状態を作成します。各コミットは約1KiBの内容を持つ5ファイルを保持し、4コミットごとに分岐とマージを含めます。同時刻コミットと11・51・101本のローカルブランチ、10・50・100組のupstream参照を作成します。設定・利用者の実データ・実GitHub接続は使用しません。
 
-次の4操作を、fixture生成時間を除いて測ります。
+次の5操作を、fixture生成時間を除いて測ります。
 
 - `layout`: `calculateGraphLayout`のノード・リンク配置
 - `snapshot`: `GitEngine.getState`のstateコピー
-- `status`: `GitEngine.execute('git status')`の解析・stateコピー・出力生成・状態比較
+- `status`: `GitEngine.execute('git status')`の解析と出力生成（2026-11-29以降、読み取りだけのコマンドはstateコピーと状態比較を行わない）
+- `branch`: `git branch`と`git branch -D`の組。状態を変えるコマンドの、stateコピー・正規化・状態比較を含む費用
 - `tracking`: `trackingStatus`のahead/behind計算
 
 計測前にノード/リンク数・upstream数とstatus成功を確認し、計測後にはengineのstateが変わっていないことを確認します。各操作は100ms・最低3回のウォームアップ後、500ms・最低30回を測定します。処理が遅い環境では指定時間を超えて最低回数まで実行します。
@@ -39,7 +40,7 @@ main`5f6dd12`に本計測コードを追加した未コミット状態で、Node
 
 E08の一つとして、`GitEngine.execute`が1回のコマンドで行う状態の全体コピーを減らしました。公開するAPIと動作は変えていません。
 
-- 状態を読むだけのコマンド（status・log・show・diff・blame・reflog・help・ls）は、復元用の複製・正規化・変更の検出を行わない。状態を書き換えないことは、凍結した状態で全演習を確かめるテストで保証している
+- 状態を読むだけのコマンド（status・log・show・diff・blame・reflog・help・ls）は、復元用の複製・正規化・変更の検出を行わない。状態を書き換えないことは、全演習の初期状態を凍結し、すべての形式を`execute`経由で流すテストで確かめている（読み取りの一覧と`inspectCommand`の分岐がずれないこともテストで確かめる）
 - 各コマンドの中で返していた複製（`execute`が最後に作り直すので使われない）をやめた
 - 変更前の状態は1回だけ文字列にし、復元用の複製と変更の検出の両方に使う
 - 画面側で毎回取っていた復元用の複製をやめた（`execute`が自分で復元する）
