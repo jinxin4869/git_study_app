@@ -660,9 +660,11 @@ export class GitEngine {
     let fixup: string | undefined;
     for (let i = 0; i < args.length; i++) {
       const arg = args[i];
-      if (arg === '--fixup') {
-        if (args[i + 1] === undefined) return { success: false, message: 'git commit: --fixup にはまとめ先のコミットを指定してください。' };
-        fixup = args[++i];
+      if (arg === '--fixup' || arg.startsWith('--fixup=')) {
+        const value = arg === '--fixup' ? args[++i] : arg.slice('--fixup='.length);
+        if (!value) return { success: false, message: 'git commit: --fixup にはまとめ先のコミットを指定してください。' };
+        if (/^(amend|reword):/.test(value)) return { success: false, message: 'このアプリは --fixup=amend: / reword: に未対応です。--fixup <commit> を使ってください。' };
+        fixup = value;
       } else if (arg === '-m') {
         if (args[i + 1] === undefined) return { success: false, message: 'git commit: -m requires a message.' };
         messages.push(args[++i]);
@@ -1059,9 +1061,10 @@ export class GitEngine {
   private replayOperation(kind: 'rebase' | 'cherry-pick' | 'revert', args: string[]): CommandResult {
     if (args.some(arg => ['--continue', '--abort', '--skip'].includes(arg)) && args.length !== 1) return { success: false, message: `git ${kind} の続行・中断・skipには追加引数を指定しないでください。` };
     // --onto <newbase> <upstream>: replay upstream..HEAD onto newbase instead of onto upstream itself.
-    const ontoIndex = kind === 'rebase' ? args.indexOf('--onto') : -1;
-    const onto = ontoIndex >= 0 ? args[ontoIndex + 1] : undefined;
-    const plain = ontoIndex >= 0 ? args.filter((_, index) => index !== ontoIndex && index !== ontoIndex + 1) : args;
+    const ontoIndex = kind === 'rebase' ? args.findIndex(arg => arg === '--onto' || arg.startsWith('--onto=')) : -1;
+    const ontoJoined = ontoIndex >= 0 && args[ontoIndex].startsWith('--onto=');
+    const onto = ontoIndex < 0 ? undefined : ontoJoined ? args[ontoIndex].slice('--onto='.length) : args[ontoIndex + 1];
+    const plain = ontoIndex < 0 ? args : args.filter((_, index) => index !== ontoIndex && (ontoJoined || index !== ontoIndex + 1));
     if (kind === 'rebase' && plain.filter(arg => !['-i', '--interactive', '--autosquash', '--continue', '--abort', '--skip'].includes(arg)).length > 1) return { success: false, message: 'このアプリのrebaseは一つの載せ替え先（--ontoでは古い土台）に対応しています。追加のブランチ指定には未対応です。' };
     const pending = this.state.operation;
     if (args[0] === '--abort') {
@@ -1133,7 +1136,7 @@ export class GitEngine {
       if (!upstream || !target) return { success: false, message: 'Target not found.' };
       const common = mergeBase(this.state.commits, currentId, upstream);
       if (!common) return { success: false, message: 'Unrelated histories.' };
-      if (onto === undefined && common === target && !interactive) return { success: true, message: 'Already up to date.' };
+      if (common === target && !interactive) return { success: true, message: 'Already up to date.' };
       remaining = [];
       let cursor: string | undefined = currentId;
       while (cursor && cursor !== common) {
@@ -1145,7 +1148,7 @@ export class GitEngine {
       this.state.branches[this.state.HEAD.value] = target;
       this.state.workingDirectory = { ...this.state.commits[target].tree, ...untracked };
       this.state.index = dictionary();
-      if (remaining.length === 0 && !interactive) return { success: true, message: 'Fast-forward.', newState: this.getState() };
+      if (remaining.length === 0 && !interactive) return { success: true, message: onto === undefined ? 'Fast-forward.' : 'Successfully rebased.', newState: this.getState() };
     } else {
       const resolved = targets.map(arg => resolveRevision(this.state, arg));
       if (resolved.some(id => !id)) return { success: false, message: 'Commit not found.' };
@@ -1155,7 +1158,8 @@ export class GitEngine {
     this.state.operation = { kind, original, remaining, ...(recordOrigin ? { recordOrigin: true } : {}) };
     if (interactive) {
       this.state.operation.awaiting = 'todo';
-      this.state.operation.todo = todoRows(this.state.commits, remaining, autosquash).map(([action, id]) => `${action} ${id} ${this.state.commits[id].message}`).join('\n');
+      // Subject only, as in real Git: a message body on its own todo line would make --continue reject the todo.
+      this.state.operation.todo = todoRows(this.state.commits, remaining, autosquash).map(([action, id]) => `${action} ${id} ${this.state.commits[id].message.split('\n')[0]}`).join('\n');
       return { success: true, message: 'todoを編集して git rebase --continue を実行してください。reword/editは適用後に一時停止し、commit --amendなどで編集できます。', newState: this.getState() };
     }
     return this.runReplay();
@@ -1174,7 +1178,7 @@ export class GitEngine {
       if (Object.keys(untracked).some(path => result.tree[path] !== undefined)) return { success: false, message: 'Untracked files would be overwritten.' };
       const amend = action === 'squash' || action === 'fixup';
       const originNote = operation.kind === 'cherry-pick' && operation.recordOrigin ? `\n\n(cherry picked from commit ${source.id})` : '';
-      const message = operation.kind === 'revert' ? `Revert "${source.message}"` : action === 'fixup' ? ours.message : action === 'squash' ? `${ours.message}\n\n${source.message}` : source.message + originNote;
+      const message = operation.kind === 'revert' ? `Revert "${source.message}"` : action === 'fixup' ? ours.message : action === 'squash' ? squashedMessage(ours.message, source.message) : source.message + originNote;
       this.state.workingDirectory = { ...result.tree, ...untracked };
       if (result.conflictedPaths.length) this.state.unmergedPaths = result.conflictedPaths;
       else clearUnmergedPaths(this.state);
@@ -1221,7 +1225,8 @@ function todoRows(commits: GitState['commits'], ids: string[], autosquash: boole
   const subject = (id: string) => commits[id].message.split('\n')[0];
   const lastPlaced = new Map<string, string>();
   for (const id of ids) {
-    const match = subject(id).match(/^(fixup|squash)! (.+)$/);
+    // "fixup! fixup! X" belongs to X; the outermost prefix decides the action, as in real Git.
+    const match = subject(id).match(/^(fixup|squash)! (?:(?:fixup|squash)! )*(.+)$/);
     if (!match) continue;
     const position = rows.findIndex(row => row[1] === id);
     const target = rows.slice(0, position).find(row => subject(row[1]) === match[2]);
@@ -1232,4 +1237,10 @@ function todoRows(commits: GitState['commits'], ids: string[], autosquash: boole
     lastPlaced.set(target[1], id);
   }
   return rows;
+}
+
+/** A squash keeps both messages but drops the "squash!"/"fixup!" subject lines that only named the target. */
+function squashedMessage(ours: string, source: string): string {
+  const body = source.replace(/^(?:(?:squash|fixup)! .*(?:\n|$))+\n*/, '');
+  return body ? `${ours}\n\n${body}` : ours;
 }

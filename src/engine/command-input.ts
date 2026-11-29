@@ -43,7 +43,7 @@ const options: Record<string, { flags: string[]; values?: string[]; assignments?
   remote: { flags: ['-v'] }, fetch: { flags: ['--prune'] },
   push: { flags: ['-u', '--set-upstream', '--force', '--force-with-lease', '--tags', '--delete'] },
   pull: { flags: ['--rebase', '--ff-only'] }, merge: { flags: ['--abort', '--no-ff', '--ff-only'] },
-  rebase: { flags: ['-i', '--interactive', '--autosquash', '--continue', '--abort', '--skip'], values: ['--onto'] },
+  rebase: { flags: ['-i', '--interactive', '--autosquash', '--continue', '--abort', '--skip'], values: ['--onto'], assignments: ['--onto='] },
   'cherry-pick': { flags: ['-x', '--continue', '--abort', '--skip'] }, revert: { flags: ['--continue', '--abort', '--skip'] },
   restore: { flags: ['--staged', '-S', '--worktree', '-W'], values: ['-s', '--source'], assignments: ['--source='] }, mv: { flags: [] },
   config: { flags: ['--local', '--global', '--list'] }, tag: { flags: ['-a', '-d'], values: ['-m'] },
@@ -81,7 +81,7 @@ export function validateCommandOptions(command: string, args: string[]): string 
 
 const specialHelp: Record<string, string> = {
   status: 'git status [--ignored] — 作業ツリー・ステージ・未解消パスを確認',
-  commit: 'git commit -m "説明" [-m "本文"] [--amend [--no-edit]] / --fixup <commit> — ステージを記録（対話エディタなし）',
+  commit: 'git commit -m "説明" [-m "本文"] [--amend [--no-edit]] / --fixup[=]<commit> — ステージを記録（対話エディタなし）',
   switch: 'git switch <branch> / -c <new> [start] / --detach [commit] / --track <remote/branch>',
   rm: 'git rm [-f] [--cached] [--] <file> — 追跡ファイルの削除・追跡解除',
 };
@@ -107,12 +107,12 @@ const syntaxHelp: Record<string, string> = {
 export const commandSyntax = (command: string) => syntaxHelp[command];
 /** What the simulator deliberately does differently from real Git; shown next to the syntax in every help view. */
 const realGitDifferences: Record<string, string> = {
-  commit: '--squash <commit>、--fixup=amend:・reword:、エディタでのメッセージ入力には未対応です。',
+  commit: '--squash <commit>、--fixup=amend:・reword:、--fixupと-mの併用（実Gitは本文として足す）、エディタでのメッセージ入力には未対応です。',
   config: '--global・--localを区別せず、この模擬リポジトリの設定として保存します。コミットの作成者にはuser.nameを使います。',
   clone: '模擬環境に登録されたURLだけを受け付け、保存先のディレクトリは指定できません。',
   log: '--graphは各コミットの先頭に「* [親のID]」を付けるだけで、線のグラフは描きません。--grepは正規表現ではなく部分一致です。',
   merge: '--squash・マージ戦略の指定には未対応です。行単位の3-way mergeで、ファイル名の変更（rename）は検出しません。',
-  rebase: '--autosquashは-iと一緒に使い、fixup!・squash!の後の件名が一致するコミットへまとめます。--ontoは一つの古い土台に対応します。対話的rebaseのtodoは、画面の編集欄か simulate rebase todo "pick c2;squash c3" で変更します。',
+  rebase: 'このアプリでは--autosquashを-iと一緒に使います（実Git 2.44以降は-iなしでも使えます）。fixup!・squash!の後の件名が一致するコミットへまとめます。--ontoは一つの古い土台に対応します。対話的rebaseのtodoは、画面の編集欄か simulate rebase todo "pick c2;squash c3" で変更します。',
   'cherry-pick': 'マージコミットは選べません（-mには未対応）。',
   revert: 'マージコミットは選べません（-mには未対応）。',
   push: 'GitHub演習では、mainの削除を常に拒否し、レビューやCIが必要な間はmainへの直接のpushも拒否します（保護ブランチの再現）。',
