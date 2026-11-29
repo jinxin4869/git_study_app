@@ -37,6 +37,8 @@ const matchesGoal = (currentState: GitState, scenario: Scenario, lastCommand?: s
     }
     // Renaming the branch would keep the PR's commits under another name, so no local branch may point at them.
     if (expected.localBranchAbsent && (currentState.branches[expected.localBranchAbsent as string] !== undefined || Object.values(currentState.branches).includes(pr.headCommit))) return false;
+    if (expected.threadsResolved && (pr.threads ?? []).some(thread => !thread.resolved)) return false;
+    if (expected.ownerApprovals && (expected.ownerApprovals as string[]).some(owner => pr.reviews?.[owner]?.result !== 'approved' || pr.reviews[owner].commitId !== latest)) return false;
     if (expected.localSynced && (!server?.branches[expected.localSynced as string] || currentState.branches[expected.localSynced as string] !== server.branches[expected.localSynced as string])) return false;
     return true;
   }
@@ -211,10 +213,10 @@ const matchesGoal = (currentState: GitState, scenario: Scenario, lastCommand?: s
 export interface GoalCondition { id: string; label: string; met: boolean }
 export interface GoalAssessment { met: boolean; conditions: GoalCondition[] }
 const describeValue = (value: unknown) => typeof value === 'string' ? value : JSON.stringify(value);
-const describeField = (key: string, value: unknown) => key === 'mergeMethod' && Array.isArray(value) ? value.join('か') : describeValue(value);
+const describeField = (key: string, value: unknown) => Array.isArray(value) && key === 'mergeMethod' ? value.join('か') : Array.isArray(value) && key === 'ownerApprovals' ? value.join('、') : describeValue(value);
 const fieldLabels: Record<string, string> = {
   mergeMethod: '模擬PRのマージ方式', baseLog: '模擬サーバーの統合先の履歴（新しい順のメッセージ）',
-  localBranchAbsent: 'ローカルで削除したブランチ', localSynced: '模擬サーバーと同じコミットを指すローカルのブランチ',
+  localBranchAbsent: 'ローカルで削除したブランチ', threadsResolved: '模擬PRのスレッドがすべて解決済み', ownerApprovals: '最新の公開コミットに対するコードオーナーの承認', localSynced: '模擬サーバーと同じコミットを指すローカルのブランチ',
   unmergedPaths: 'indexに残る未解消の競合パス（内容は別の条件で確認）',
   command: '指定した操作を成功させる', operation: '進行中の履歴操作', bisectActive: 'bisectの実行状態', bisectFound: '原因コミット',
   sparseCheckout: 'sparse-checkoutの対象', lfsInstalled: 'LFSの初期化', lfsPatterns: 'LFSの対象パターン',
@@ -250,7 +252,7 @@ export const assessGoal = (state: GitState, scenario: Scenario, lastCommand?: st
         continue;
       }
       const label = key === 'operation' && value === null ? '進行中の履歴操作を終了する' :
-        key === 'clean' ? fieldLabels.clean : `${goal.type === 'github_state' && key === 'tree' ? '模擬PRの統合先に記録されたファイル内容' : fieldLabels[key]}: ${describeField(key, value)}`;
+        key === 'clean' || key === 'threadsResolved' ? fieldLabels[key] : `${goal.type === 'github_state' && key === 'tree' ? '模擬PRの統合先に記録されたファイル内容' : fieldLabels[key]}: ${describeField(key, value)}`;
       add(key, label, { type: goal.type, params: { [key]: value, number: params.number, remoteBranch: params.remoteBranch } });
     }
   } else {

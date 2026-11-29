@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GitEngine } from './git-simulator';
 import { githubScenarios } from './github-scenarios';
+import { requiredOwners } from './github-simulator';
 import { checkGoal } from './goal-checker';
 
 const openPR = () => new GitEngine(githubScenarios.find(s => s.id === 'github-merge')!.initialState);
@@ -209,5 +210,93 @@ describe('gh pr view shows the protection rules', () => {
     expect(view('github-merge')).toBe('保護ルール: レビュー必須・CI必須・新しいpushで古い承認を取り消す');
     expect(view('github-stale-approval')).toBe('保護ルール: レビュー必須・CI必須・新しいpushでも古い承認を残す');
     expect(view('github-linear-history')).toBe('保護ルール: レビュー必須・CI必須・新しいpushで古い承認を取り消す・直線の履歴が必須');
+  });
+});
+
+describe('review threads and code owners', () => {
+  const lesson = (id: string) => githubScenarios.find(s => s.id === id)!;
+
+  it('refuses to merge while a thread is open, and lists threads in gh pr view', () => {
+    const engine = new GitEngine(lesson('github-resolve-thread').initialState);
+    ['simulate review approve 1', 'simulate ci pass 1'].forEach(command => engine.execute(command));
+    expect(engine.execute('gh pr view 1').message).toContain('スレッド: 未解決1件\n  #1 app.ts:1 「入力が空のときの扱いを足してください」（未解決）');
+    expect(engine.execute('gh pr merge 1 --merge')).toMatchObject({ success: false, message: '未解決のスレッドが1件あります（#1）。指摘に対応して解決してからマージしてください。' });
+    expect(engine.execute('simulate thread resolve 1').success).toBe(true);
+    expect(engine.execute('simulate thread resolve 1')).toMatchObject({ success: false, message: 'スレッド #1 は既に解決済みです。' });
+    expect(engine.execute('simulate thread resolve 9').success).toBe(false);
+    expect(engine.execute('gh pr merge 1 --merge').success).toBe(true);
+    // Resolving without the fix merges version 2, so the lesson's goal stays unmet.
+    expect(checkGoal(engine.getState(), lesson('github-resolve-thread'))).toBe(false);
+  });
+
+  it('adds a thread only on an existing line of the PR head, numbered across PRs', () => {
+    const engine = new GitEngine(lesson('github-resolve-thread').initialState);
+    expect(engine.execute('simulate review comment 1 app.ts:1 --body "名前を見直してください"')).toMatchObject({ success: true, message: '模擬レビュアーがスレッド #2 を作りました（app.ts:1）。' });
+    expect(engine.execute('simulate review comment 1 app.ts:5 --body "x"')).toMatchObject({ success: false, message: 'app.tsは1行です。1〜1行目を指定してください。' });
+    expect(engine.execute('simulate review comment 1 app.ts:0 --body "x"').message).toBe('app.tsは1行です。1〜1行目を指定してください。');
+    expect(engine.execute('simulate review comment 1 a:b.ts --body "x"').message).toContain('行は1以上');
+    expect(engine.execute('simulate review comment 1 missing.ts:1 --body "x"').message).toBe('missing.tsはPRで変更したファイルではありません。PRの差分にあるファイルを指定してください。');
+    expect(engine.execute('simulate review comment 1 app.ts:1').success).toBe(false);
+  });
+
+  it('requires the approval of the owner of each changed file, read from CODEOWNERS on the base branch', () => {
+    const engine = new GitEngine(lesson('github-codeowners').initialState);
+    expect(engine.execute('gh pr view 1').message).toContain('コードオーナー:\n  auth/login.ts: @example-org/security（承認待ち）');
+    expect(engine.execute('gh pr merge 1 --merge')).toMatchObject({ success: false, message: '変更したファイルのコードオーナーの承認が必要です（各行のオーナーのうち1人）: auth/login.ts: @example-org/security。統合先のCODEOWNERSで担当を確認できます。' });
+    expect(engine.execute('simulate review approve 1 --as security').success).toBe(false);
+    engine.execute('simulate review approve 1 --as @example-org/security');
+    expect(engine.execute('gh pr view 1').message).toContain('auth/login.ts: @example-org/security（承認済み）');
+    engine.execute('simulate review request-changes 1 --as @example-org/security');
+    expect(engine.execute('gh pr merge 1 --merge').success).toBe(false);
+  });
+
+  it('keeps a named reviewer\'s request for changes until that reviewer approves', () => {
+    const engine = new GitEngine(lesson('github-codeowners').initialState);
+    engine.execute('simulate review request-changes 1 --as @alice');
+    engine.execute('simulate review approve 1 --as @example-org/security');
+    expect(engine.execute('gh pr merge 1 --merge')).toMatchObject({ success: false, message: '@aliceが修正を依頼しています。対応して承認を得てからマージしてください。' });
+    engine.execute('simulate review approve 1 --as @alice');
+    expect(engine.execute('gh pr merge 1 --merge').success).toBe(true);
+  });
+
+  it('matches CODEOWNERS like the examples in GitHub\'s documentation', () => {
+    const paths = ['README.md', 'lib/util.js', 'docs/getting-started.md', 'docs/build-app/troubleshooting.md', 'web/docs/x.md', 'logs/a.txt', 'build/logs/b.txt', 'apps/github/x.ts', 'apps/web/y.ts', 'scripts/run.sh'];
+    const owners = (codeowners: string, path: string) => {
+      const base = { id: 'b', message: 'Base', parents: [], timestamp: 1, author: 'U', changes: [], tree: { '.github/CODEOWNERS': codeowners, ...Object.fromEntries(paths.map(item => [item, 'old'])) } };
+      const head = { ...base, id: 'h', parents: ['b'], tree: { ...base.tree, [path]: 'new' } };
+      return requiredOwners({ commits: { b: base, h: head }, branches: { main: 'b', topic: 'h' } }, 'b', 'h').map(group => group.owners);
+    };
+    expect(owners('* @global', 'README.md')).toEqual([['@global']]);
+    expect(owners('*.js @js-owner #This is an inline comment.', 'lib/util.js')).toEqual([['@js-owner']]);
+    expect(owners('docs/* docs@example.com', 'docs/getting-started.md')).toEqual([['docs@example.com']]);
+    expect(owners('docs/* docs@example.com', 'docs/build-app/troubleshooting.md')).toEqual([]);
+    expect(owners('docs/ @doctocat', 'web/docs/x.md')).toEqual([['@doctocat']]);
+    expect(owners('/docs/ @doctocat', 'web/docs/x.md')).toEqual([]);
+    expect(owners('**/logs @octocat', 'logs/a.txt')).toEqual([['@octocat']]);
+    expect(owners('**/logs @octocat', 'build/logs/b.txt')).toEqual([['@octocat']]);
+    expect(owners('/apps/ @octocat\n/apps/github', 'apps/github/x.ts')).toEqual([]);
+    expect(owners('/apps/ @octocat\n/apps/github @doctocat', 'apps/github/x.ts')).toEqual([['@doctocat']]);
+    expect(owners('/apps/ @octocat\n/apps/github @doctocat', 'apps/web/y.ts')).toEqual([['@octocat']]);
+    expect(owners('/scripts/ @doctocat @octocat', 'scripts/run.sh')).toEqual([['@doctocat', '@octocat']]);
+    expect(owners('docs/**/getting-started.md @a', 'docs/getting-started.md')).toEqual([['@a']]);
+  });
+
+  it('needs only one of several owners on a line', () => {
+    const state = new GitEngine(lesson('github-codeowners').initialState).getState();
+    const tree = (id: string) => state.mockServers.origin.commits[id].tree;
+    tree('c1')['.github/CODEOWNERS'] = 'auth/ @example-org/security @alice';
+    const engine = new GitEngine(state);
+    engine.execute('simulate review approve 1 --as @alice');
+    expect(engine.execute('gh pr merge 1 --merge').success).toBe(true);
+  });
+
+  it('clears named approvals when the base changes, like the other reviews', () => {
+    const engine = new GitEngine(lesson('github-codeowners').initialState);
+    engine.execute('simulate review approve 1 --as @example-org/security');
+    const state = engine.getState();
+    state.mockServers.origin.branches.release = 'c1';
+    engine.loadState(state);
+    expect(engine.execute('gh pr edit 1 --base release').success).toBe(true);
+    expect(engine.getState().github!.pullRequests[1].reviews).toBeUndefined();
   });
 });
