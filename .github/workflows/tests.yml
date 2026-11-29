@@ -9,9 +9,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: tests-${{ github.ref }}
-  # Keep every main commit's result; only superseded PR pushes are cancelled.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # A newer push to the same PR cancels the older run. Each main commit gets its own group, because a shared
+  # group would still replace a waiting main run with the next one, leaving that commit unverified.
+  group: tests-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
 
 jobs:
   # Separate job: a dependency update that only needs regenerated inventories still gets test results.
