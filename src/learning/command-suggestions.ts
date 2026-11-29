@@ -21,8 +21,9 @@ export function commandSuggestions(input: string, state: GitState): CommandSugge
   else if (words.join(' ') === 'gh pr') choices = ['create','view','checks','ready','edit','merge','close'];
   else if (words[0] === 'gh' && words[1] === 'pr' && words.length >= 3 && prefix.startsWith('-')) choices = completionFlags(words.slice(0,3).join(' '));
   else if (words[0] === 'gh' && words[1] === 'pr' && ['edit','create'].includes(words[2]) && words.at(-1) === '--base') choices = Object.keys(state.mockServers.origin?.branches ?? {});
-  else if (words.length === 1 && words[0] === 'simulate') choices = ['review','ci','rebase'];
-  else if (words.join(' ') === 'simulate review') choices = ['approve','request-changes'];
+  else if (words.length === 1 && words[0] === 'simulate') choices = ['review','ci','thread','rebase'];
+  else if (words.join(' ') === 'simulate review') choices = ['approve','request-changes','comment'];
+  else if (words.join(' ') === 'simulate thread') choices = ['resolve'];
   else if (words.join(' ') === 'simulate ci') choices = ['pass','fail'];
   else if (words[0] === 'git') {
     const command = words[1];

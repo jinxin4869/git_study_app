@@ -99,3 +99,31 @@ stalePR.keepStaleApprovals = true;
 stalePR.pullRequests[1].review = { commitId: 'c2', result: 'approved', body: '確認しました' };
 stalePR.pullRequests[1].checks = { commitId: 'c2', status: 'success' };
 githubScenarios.push(linearHistory, staleApproval);
+
+// A reviewer's thread on a line, in a repository that requires every conversation to be resolved.
+const resolveThread = exercise('github-resolve-thread', '指摘のスレッドに対応してマージ', '模擬レビュアーが、app.tsの1行目にスレッド #1 を残しました。このリポジトリは、マージ前に会話の解決を必須にしています。gh pr viewでスレッドを確かめ、app.tsをversion 3に直してpushし、スレッドを解決してください。修正後のコミットに承認とCI成功を揃えてマージします。simulateはこのアプリ専用です（実GitHubではスレッドの解決を画面で行います）。', true,
+  { type: 'github_state', params: { status: 'merged', threadsResolved: true, review: 'approved', tree: { 'app.ts': 'version 3' } } },
+  ['gh pr view 1', 'echo "version 3" > app.ts', 'git add app.ts', 'git commit -m "Handle empty input"', 'git push origin feature/login', 'simulate thread resolve 1', 'simulate review approve 1', 'simulate ci pass 1', 'gh pr merge 1 --merge']);
+const threadPR = resolveThread.initialState!.github!;
+threadPR.requireConversationResolution = true;
+threadPR.pullRequests[1].review = { commitId: 'c2', result: 'changes_requested', body: 'スレッドを確認してください' };
+threadPR.pullRequests[1].checks = { commitId: 'c2', status: 'success' };
+threadPR.pullRequests[1].threads = [{ id: 1, path: 'app.ts', line: 1, body: '入力が空のときの扱いを足してください', commitId: 'c2', resolved: false }];
+
+// CODEOWNERS on main makes the security team own auth/, so its approval is required for a PR that touches it.
+const codeOwners = exercise('github-codeowners', 'コードオーナーの承認を得てマージ', 'PR #1は承認とCI成功を得ていますが、マージが拒否されます。このリポジトリは、コードオーナーのレビューを必須にしています。統合先の.github/CODEOWNERSで、変更したファイルの担当を確かめ、そのオーナーの承認を得てマージしてください。simulate review approve 1 --as <オーナー>は、模擬のオーナーが承認する、このアプリ専用の操作です。', true,
+  { type: 'github_state', params: { status: 'merged', ownerApprovals: ['@example-org/security'], tree: { 'auth/login.ts': 'login v2' } } },
+  ['gh pr view 1', 'git show origin/main:.github/CODEOWNERS', 'simulate review approve 1 --as @example-org/security', 'gh pr merge 1 --merge']);
+{
+  const state = codeOwners.initialState!;
+  const owned = { ...c1, tree: { 'app.ts': 'version 1', 'auth/login.ts': 'login v1', '.github/CODEOWNERS': '# Security reviews every change to authentication\nauth/ @example-org/security' } };
+  const change = { ...c2, tree: { ...owned.tree, 'app.ts': 'version 2', 'auth/login.ts': 'login v2' } };
+  state.commits = { c1: owned, c2: change };
+  state.mockServers.origin.commits = { c1: owned, c2: change };
+  state.workingDirectory = { ...change.tree };
+  const github = state.github!;
+  github.requireCodeOwnerReview = true;
+  github.pullRequests[1].review = { commitId: 'c2', result: 'approved', body: '確認しました' };
+  github.pullRequests[1].checks = { commitId: 'c2', status: 'success' };
+}
+githubScenarios.push(resolveThread, codeOwners);

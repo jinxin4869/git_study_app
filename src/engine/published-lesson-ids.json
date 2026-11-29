@@ -150,6 +150,8 @@
   "github-rebase-merge",
   "github-linear-history",
   "github-stale-approval",
+  "github-resolve-thread",
+  "github-codeowners",
   "interactive-autosquash",
   "interactive-rebase-onto"
 ]

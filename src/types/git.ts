@@ -58,6 +58,10 @@ export interface GitState {
     requireLinearHistory?: boolean;
     /** Turns off "Dismiss stale approvals when new commits are pushed", so an approval of an older commit still counts. */
     keepStaleApprovals?: boolean;
+    /** Protection rule "Require conversation resolution before merging". */
+    requireConversationResolution?: boolean;
+    /** Protection rule "Require review from Code Owners", read from CODEOWNERS on the base branch. */
+    requireCodeOwnerReview?: boolean;
     pullRequests: Record<number, {
       number: number; title: string; body: string; base: string; head: string;
       headCommit: string; status: 'open' | 'merged' | 'closed';
@@ -66,6 +70,10 @@ export interface GitState {
       mergeMethod?: 'merge' | 'squash' | 'rebase';
       review?: { commitId: string; result: 'approved' | 'changes_requested'; body: string };
       checks?: { commitId: string; status: 'success' | 'failure' };
+      /** Review threads on a line; ids are unique across pull requests. */
+      threads?: { id: number; path: string; line: number; body: string; commitId: string; resolved: boolean }[];
+      /** Approvals by a named reviewer (a code owner): reviewer → approved commit. */
+      approvals?: Record<string, string>;
     }>;
   };
   commits: Record<string, Commit>;

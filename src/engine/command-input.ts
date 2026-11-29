@@ -55,7 +55,8 @@ const options: Record<string, { flags: string[]; values?: string[]; assignments?
   'gh pr ready': { flags: ['--undo'] },
   'gh pr view': { flags: [] }, 'gh pr checks': { flags: [] }, 'gh pr close': { flags: [] }, 'gh pr merge': { flags: ['--merge', '--squash', '--rebase'] },
   'simulate ci pass': { flags: [] }, 'simulate ci fail': { flags: [] },
-  'simulate review approve': { flags: [], values: ['--body'] }, 'simulate review request-changes': { flags: [], values: ['--body'] },
+  'simulate review approve': { flags: [], values: ['--body', '--as'] }, 'simulate review request-changes': { flags: [], values: ['--body', '--as'] },
+  'simulate review comment': { flags: [], values: ['--body'] }, 'simulate thread resolve': { flags: [] },
 };
 
 export function validateCommandOptions(command: string, args: string[]): string | null {
@@ -128,7 +129,7 @@ const realGitDifferences: Record<string, string> = {
 const differenceLine = (command: string) => Object.hasOwn(realGitDifferences, command) ? `\n実Gitとの違い: ${realGitDifferences[command]}` : '';
 export const supportedCommands = [...Object.keys(options).filter(name => !name.includes(' ')), ...Object.keys(specialHelp)].sort();
 export function commandHelp(command?: string): string | null {
-  if (!command) return `このアプリの対応コマンド: ${supportedCommands.join('、')}\n詳しくは git help <command> または git <command> --help。\n模擬GitHub: gh pr create --title "…" --body "…" [--base <branch>] [--head <branch>] [--draft] / view / checks / ready [--undo] / edit --base <branch> / merge --merge|--squash|--rebase / close。番号を省くと#1を対象にします。simulate review approve|request-changes [--body "内容"] / simulate ci pass|fail。保護ルールは演習ごとに決まり、gh pr viewに表示します。古い承認を取り消す設定では、差分が変わらないpushでも取り消します（実GitHubは差分が変わったときだけ）。\n対話的rebaseのtodo: simulate rebase todo "pick c2;squash c3"（;で行を区切り、全体を引用符で囲む）。\nリビジョン: HEAD~n、HEAD^n、HEAD@{n}、コミットIDの先頭部分、ブランチ・タグ・remote参照の名前。\nファイル操作: touch <file>、echo "内容" > <file>、rm <file>、ls。cd <仮想worktree>、clear。\n任意のシェル・実GitHub・実ネットワークは実行しません。`;
+  if (!command) return `このアプリの対応コマンド: ${supportedCommands.join('、')}\n詳しくは git help <command> または git <command> --help。\n模擬GitHub: gh pr create --title "…" --body "…" [--base <branch>] [--head <branch>] [--draft] / view / checks / ready [--undo] / edit --base <branch> / merge --merge|--squash|--rebase / close。番号を省くと#1を対象にします。simulate review approve|request-changes [--body "内容"] [--as <レビュアー>] / simulate review comment <path>:<行> --body "内容" / simulate thread resolve <スレッド番号> / simulate ci pass|fail。CODEOWNERSは統合先の.github/・直下・docs/の順に探し、*・**・末尾の/・先頭の/のパターンに対応します。保護ルールは演習ごとに決まり、gh pr viewに表示します。古い承認を取り消す設定では、差分が変わらないpushでも取り消します（実GitHubは差分が変わったときだけ）。\n対話的rebaseのtodo: simulate rebase todo "pick c2;squash c3"（;で行を区切り、全体を引用符で囲む）。\nリビジョン: HEAD~n、HEAD^n、HEAD@{n}、コミットIDの先頭部分、ブランチ・タグ・remote参照の名前。\nファイル操作: touch <file>、echo "内容" > <file>、rm <file>、ls。cd <仮想worktree>、clear。\n任意のシェル・実GitHub・実ネットワークは実行しません。`;
   if (Object.hasOwn(specialHelp, command)) return specialHelp[command] + differenceLine(command);
   if (!Object.hasOwn(options, command) || command.includes(' ')) return null;
   const spec = options[command];
