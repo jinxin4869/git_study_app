@@ -5,6 +5,7 @@ import { supportedCommands } from './command-input';
 import type { GitState } from '@/types/git';
 import { GitEngine } from './git-simulator';
 import { scenarios } from './scenarios';
+import { checkGoal } from './goal-checker';
 
 /** Frozen objects throw on any write in strict mode, so a mutation anywhere in the state fails the test. */
 const freeze = <T,>(value: T): T => {
@@ -13,7 +14,7 @@ const freeze = <T,>(value: T): T => {
 };
 const commands: [string, string[]][] = [
   ['status', []], ['status', ['--ignored']], ['log', ['--oneline', '--graph', '--all']], ['log', ['--grep', 'fix']],
-  ['show', []], ['diff', []], ['diff', ['--cached', '--name-only']], ['reflog', []], ['blame', ['README.md']],
+  ['show', []], ['diff', []], ['diff', ['--cached', '--name-only']], ['reflog', []], ['blame', ['README.md']], ['grep', ['-n', '-i', 'todo']],
 ];
 
 describe('read-only commands', () => {
@@ -97,3 +98,34 @@ describe('the read-only list matches what the engine treats as read-only', () =>
   });
 });
 const cloneState = (state: GitState) => JSON.parse(JSON.stringify(state)) as GitState;
+
+describe('git grep', () => {
+  const state = () => new GitEngine(scenarios.find(item => item.id === 'history-grep')!.initialState).getState();
+  const grep = (...args: string[]) => inspectCommand(state(), 'grep', args)!;
+
+  it('lists matching lines of tracked files in path order, with line numbers on -n', () => {
+    expect(grep('TODO').message).toBe('README.md:TODO: write examples\napp.ts:// TODO: handle errors');
+    expect(grep('-n', 'TODO').message).toBe('README.md:2:TODO: write examples\napp.ts:2:// TODO: handle errors');
+  });
+
+  it('ignores case on -i, names files only on -l and limits to the paths after --', () => {
+    expect(grep('-i', 'usage').message).toBe('README.md:Usage');
+    expect(grep('-l', 'TODO').message).toBe('README.md\napp.ts');
+    expect(grep('TODO', '--', 'app.ts').message).toBe('app.ts:// TODO: handle errors');
+    expect(grep('TODO', '--', './app.ts').message).toBe('app.ts:// TODO: handle errors');
+    expect(grep('-l', 'TODO', '--', '.').message).toBe('README.md\napp.ts');
+  });
+
+  it('meets the lesson goal however the search word is quoted', () => {
+    const lesson = scenarios.find(item => item.id === 'history-grep')!;
+    for (const command of ['git grep -n TODO', 'git grep -n "TODO"', "git  grep -n 'TODO'"]) expect(checkGoal(state(), lesson, command), command).toBe(true);
+    expect(checkGoal(state(), lesson, 'git grep TODO')).toBe(false);
+  });
+
+  it('skips untracked files and reports no match as an unsuccessful search', () => {
+    const engine = new GitEngine(state());
+    engine.execute('echo "TODO later" > draft.txt');
+    expect(engine.execute('git grep later')).toMatchObject({ success: false, message: '一致する行はありません。' });
+    expect(grep('-n')).toMatchObject({ success: false });
+  });
+});

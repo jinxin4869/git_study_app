@@ -8,6 +8,15 @@ const base: GitState = {
   HEAD: { type: 'branch', value: 'main' }, index: {}, workingDirectory: c3.tree,
   detachedHead: false, stash: [], remotes: {}, remoteBranches: {}, mockServers: {}
 };
+// A release branch and a main that has two fixes and then an unreleased feature on top.
+const pickBase: Commit = { ...c1, message: 'Initial', tree: { 'README.md': 'Parser' } };
+const pickParser: Commit = { ...c1, id: 'c2', message: 'Add parser', parents: ['c1'], timestamp: 2, tree: { 'README.md': 'Parser', 'parser.ts': 'parse(input)' } };
+const pickFix1: Commit = { ...c1, id: 'c3', message: 'Fix parser crash', parents: ['c2'], timestamp: 4, tree: { 'README.md': 'Parser', 'parser.ts': 'parse(input ?? "")' } };
+const pickFix2: Commit = { ...c1, id: 'c4', message: 'Fix parser output', parents: ['c3'], timestamp: 5, tree: { 'README.md': 'Parser', 'parser.ts': 'parse(input ?? "").trim()' } };
+const pickFeature: Commit = { ...c1, id: 'c5', message: 'New feature', parents: ['c4'], timestamp: 6, tree: { ...pickFix2.tree, 'feature.ts': 'feature()' } };
+const pickRelease: Commit = { ...c1, id: 'r1', message: 'Release notes', parents: ['c2'], timestamp: 3, tree: { ...pickParser.tree, 'NOTES.md': 'Release 1.0' } };
+const grepTree = { 'app.ts': 'start()\n// TODO: handle errors\nstop()', 'README.md': 'Usage\nTODO: write examples', 'notes.txt': 'done' };
+
 const lesson = (id: string, title: string, description: string, overrides: Partial<GitState>, goal: Scenario['goal'], solution: string[], category = '履歴・調査・復旧'): Scenario => ({
   id, title, description, category, difficulty: 'advanced',
   initialState: { ...JSON.parse(JSON.stringify(base)), ...JSON.parse(JSON.stringify(overrides)) },
@@ -21,6 +30,9 @@ export const historyScenarios: Scenario[] = [
     { type: 'command_executed', params: { command: 'show c2' } }, ['git show c2']),
   lesson('history-show-file', '過去のファイルを読む', '作業ファイルを切り替えず、c1時点のapp.tsを読んでください。', {},
     { type: 'command_executed', params: { command: 'show c1:app.ts' } }, ['git show c1:app.ts']),
+  lesson('history-grep', '作業ツリーから文字列を探す', '追跡しているファイルからTODOを含む行を、行番号付きで探してください。', {
+    commits: { c1: { ...c1, tree: grepTree } }, branches: { main: 'c1' }, workingDirectory: grepTree
+  }, { type: 'command_executed', params: { command: 'grep -n TODO' } }, ['git grep -n TODO']),
   lesson('history-config', '作者情報を設定', '模擬リポジトリ内にuser.nameとuser.emailを設定してください。ホストのGit設定には影響しません。', {},
     { type: 'state_matches', params: { config: { 'user.name': 'Learner', 'user.email': 'learner@example.test' } } }, ['git config user.name Learner', 'git config user.email learner@example.test'], '日常操作・取り消し'),
   lesson('history-rename-branch', '作業ブランチの名前変更', 'featureの名前をfeature/loginへ変更してください。コミット位置はc2のまま維持します。', {},
@@ -35,6 +47,10 @@ export const historyScenarios: Scenario[] = [
     { type: 'state_matches', params: { branch: 'feature', parents: ['c3'], tree: { 'app.ts': 'version 2', 'README.md': 'Documentation' } } }, ['git rebase main']),
   lesson('history-pick', '必要な修正だけを移植', 'mainへFeatureコミットc2だけを移植してください。main側の文書変更を保持します。', {},
     { type: 'state_matches', params: { branch: 'main', parents: ['c3'], message: 'Feature', tree: { 'app.ts': 'version 2', 'README.md': 'Documentation' } } }, ['git cherry-pick c2']),
+  lesson('history-pick-range', '連続した修正をまとめて移植', 'releaseへ、mainの修正c3とc4だけを古い順に移植してください。その後の新機能c5は含めません。c2より後からc4までの範囲で指定できます。', {
+    commits: { c1: pickBase, c2: pickParser, c3: pickFix1, c4: pickFix2, c5: pickFeature, r1: pickRelease },
+    branches: { main: 'c5', release: 'r1' }, HEAD: { type: 'branch', value: 'release' }, workingDirectory: pickRelease.tree
+  }, { type: 'state_matches', params: { branch: 'release', historyMessages: ['Fix parser output', 'Fix parser crash', 'Release notes', 'Add parser', 'Initial'], tree: { 'parser.ts': 'parse(input ?? "").trim()', 'NOTES.md': 'Release 1.0', 'feature.ts': null }, clean: true } }, ['git cherry-pick c2..c4']),
   lesson('history-revert', '共有済みの変更を取り消す', 'Featureコミットc2をrevertしてください。後から追加した文書は残し、履歴を削除しません。', {
     commits: { c1, c2, c3, c4: { ...c3, id: 'c4', parents: ['c2'], tree: { 'app.ts': 'version 2', 'README.md': 'Documentation' } } },
     branches: { main: 'c4', feature: 'c2' }, workingDirectory: { 'app.ts': 'version 2', 'README.md': 'Documentation' }
