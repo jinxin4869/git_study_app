@@ -88,6 +88,8 @@ describe('versioned browser learning records', () => {
     store.complete('one', 1); store.reveal('one', 2);
     storage.data.set(`${PROGRESS_PREFIX}session:free`, '{"version":1}');
     storage.data.set(`${PROGRESS_PREFIX}session:one`, '{"version":1}');
+    expect(store.clear('')).toBe('演習IDが無効です。');
+    expect(storage.data.size).toBe(4);
     expect(store.clear(null)).toBeNull();
     expect([...storage.data.keys()].sort()).toEqual([`${PROGRESS_PREFIX}complete:one`, `${PROGRESS_PREFIX}hint:one`, `${PROGRESS_PREFIX}session:one`].sort());
   });

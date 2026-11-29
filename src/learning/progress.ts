@@ -124,8 +124,8 @@ export class ProgressStore {
   clear(id?: string | null): string | null {
     const removed = new Map<string, string>();
     try {
-      if (id && !this.ids.has(id)) return '演習IDが無効です。';
-      const keys = id === null ? [`${PROGRESS_PREFIX}session:free`] : id ? [`${PROGRESS_PREFIX}complete:${id}`, `${PROGRESS_PREFIX}hint:${id}`, `${PROGRESS_PREFIX}session:${id}`] :
+      if (typeof id === 'string' && !this.ids.has(id)) return '演習IDが無効です。';
+      const keys = id === null ? [`${PROGRESS_PREFIX}session:free`] : id !== undefined ? [`${PROGRESS_PREFIX}complete:${id}`, `${PROGRESS_PREFIX}hint:${id}`, `${PROGRESS_PREFIX}session:${id}`] :
         Array.from({ length: this.storage.length }, (_, i) => this.storage.key(i)).filter((key): key is string => !!key?.startsWith(PROGRESS_PREFIX));
       // Read all selected records before deleting any, so a denied read cannot cause a partial deletion.
       const records = keys.map(key => [key, this.storage.getItem(key)] as const);

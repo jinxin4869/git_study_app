@@ -271,3 +271,24 @@ test('free practice can delete its own checkpoint and keeps every lesson record'
   await page.getByRole('button', { name: 'notes.txtを開く' }).click();
   await expect(page.locator('pre')).toHaveText('free');
 });
+
+test('deleting the free-practice checkpoint keeps the retry banner for an unsaved completion', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = Storage.prototype.setItem;
+    // Only completion records fail, as when the quota is nearly full.
+    Storage.prototype.setItem = function(key, value) {
+      if (key.includes(':complete:')) throw new DOMException('full', 'QuotaExceededError');
+      original.call(this, key, value);
+    };
+  });
+  await page.goto('/game'); await choose(page, 'Level 1-3'); await run(page, 'git status');
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('容量');
+  await page.getByRole('button', { name: '自由練習に切り替える' }).click();
+  await page.getByText('途中状態・バックアップ', { exact: true }).click();
+  await page.getByRole('button', { name: '現在の途中状態を保存', exact: true }).click();
+  await page.getByText('保存と再開', { exact: true }).click();
+  await page.getByRole('button', { name: '自由練習の途中保存を削除' }).click();
+  await page.getByRole('button', { name: '削除する', exact: true }).click();
+  expect(await page.evaluate(key => localStorage.getItem(key), `${prefix}session:free`)).toBeNull();
+  await expect(page.getByRole('button', { name: '保存を再試行' })).toBeVisible();
+});
