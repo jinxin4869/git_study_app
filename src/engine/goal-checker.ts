@@ -25,6 +25,18 @@ const matchesGoal = (currentState: GitState, scenario: Scenario, lastCommand?: s
       const tree = currentState.mockServers.origin?.commits[currentState.mockServers.origin.branches[pr.base]]?.tree;
       if (!tree || Object.entries(expected.tree as Record<string, string>).some(([path, content]) => tree[path] !== content)) return false;
     }
+    // A merged PR saved before squash/rebase merge existed was always a merge commit.
+    if (expected.mergeMethod && (pr.mergeMethod ?? (pr.status === 'merged' ? 'merge' : undefined)) !== expected.mergeMethod) return false;
+    const server = currentState.mockServers.origin;
+    if (expected.baseLog) {
+      const want = expected.baseLog as string[];
+      const messages: string[] = [];
+      for (let id = server?.branches[pr.base]; id && server.commits[id] && messages.length < want.length; id = server.commits[id].parents[0]) messages.push(server.commits[id].message);
+      if (JSON.stringify(messages) !== JSON.stringify(want)) return false;
+    }
+    // Renaming the branch would keep the PR's commits under another name, so no local branch may point at them.
+    if (expected.localBranchAbsent && (currentState.branches[expected.localBranchAbsent as string] !== undefined || Object.values(currentState.branches).includes(pr.headCommit))) return false;
+    if (expected.localSynced && (!server?.branches[expected.localSynced as string] || currentState.branches[expected.localSynced as string] !== server.branches[expected.localSynced as string])) return false;
     return true;
   }
   if (goal.type === 'state_matches') {
@@ -198,6 +210,8 @@ export interface GoalCondition { id: string; label: string; met: boolean }
 export interface GoalAssessment { met: boolean; conditions: GoalCondition[] }
 const describeValue = (value: unknown) => typeof value === 'string' ? value : JSON.stringify(value);
 const fieldLabels: Record<string, string> = {
+  mergeMethod: '模擬PRのマージ方式', baseLog: '模擬サーバーの統合先の履歴（新しい順のメッセージ）',
+  localBranchAbsent: 'ローカルで削除したブランチ', localSynced: '模擬サーバーと同じコミットを指すローカルのブランチ',
   unmergedPaths: 'indexに残る未解消の競合パス（内容は別の条件で確認）',
   command: '指定した操作を成功させる', operation: '進行中の履歴操作', bisectActive: 'bisectの実行状態', bisectFound: '原因コミット',
   sparseCheckout: 'sparse-checkoutの対象', lfsInstalled: 'LFSの初期化', lfsPatterns: 'LFSの対象パターン',

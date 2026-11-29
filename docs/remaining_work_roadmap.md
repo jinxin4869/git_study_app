@@ -166,7 +166,7 @@ F09の30件は重複した依存経路を含むパッケージ単位の集計で
 | ID | テーマ | 追加したい場面 | 優先 / 規模 |
 | --- | --- | --- | --- |
 | G01 | 同一ファイルの別行マージ | 異なる行の変更は自動統合でき、同じ行なら競合する。現状のファイル単位比較との差を学ぶ | 中 / L |
-| G02 | PRの3方式 | merge commit、squash merge、rebase mergeの履歴と運用上の選び方。模擬PRは現在--mergeのみ | 中 / L |
+| G02 | PRの3方式 | merge commit、squash merge、rebase mergeの履歴と運用上の選び方。模擬PRは3方式に対応（#71） | 中 / L |
 | G03 | Forkとupstream | originとupstreamを分け、他者のリポジトリへ貢献する。複数remoteの基本操作を一連の課題にする | 中 / M〜L |
 | G04 | PRの実務 | Draft、レビューコメントの解決、base変更、更新後の再チェック、merge後のブランチ整理、保護ルールの選択 | 中 / L |
 | G05 | CIを読む | YAML、ジョブ・ステップ、失敗ログ、再実行、required checksを教材で扱う。模擬pass/failと実ジョブを区別する | 中 / M〜L |

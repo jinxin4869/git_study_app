@@ -1,4 +1,4 @@
-import { CommandResult, GitState } from '@/types/git';
+import { Commit, CommandResult, GitState } from '@/types/git';
 import { cloneGitData } from './git-state';
 import { mergeTrees } from './merge-content';
 import { mergeBase } from './revisions';
@@ -15,7 +15,7 @@ export function githubCommand(state: GitState, args: string[], simulated: boolea
   const action = simulated ? args[0] : args[1];
   const values = new Map<string, string>();
   const targets: string[] = [];
-  let merge = false;
+  const methods: ('merge' | 'squash' | 'rebase')[] = [];
   let draft = false;
   let undoReady = false;
   const allowed = !simulated && action === 'create' ? ['--title', '--body', '--base', '--head'] : !simulated && action === 'edit' ? ['--base'] : simulated && action === 'review' ? ['--body'] : [];
@@ -24,7 +24,7 @@ export function githubCommand(state: GitState, args: string[], simulated: boolea
     if (allowed.includes(token)) {
       if (args[i + 1] === undefined || values.has(token)) return fail(`${token}には一つの値を指定してください。`);
       values.set(token, args[++i]);
-    } else if (!simulated && action === 'merge' && token === '--merge') merge = true;
+    } else if (!simulated && action === 'merge' && ['--merge', '--squash', '--rebase'].includes(token)) methods.push(token.slice(2) as 'merge' | 'squash' | 'rebase');
     else if (!simulated && action === 'create' && token === '--draft') draft = true;
     else if (!simulated && action === 'ready' && token === '--undo') undoReady = true;
     else if (token.startsWith('-')) return fail(`模擬GitHubでは未対応の引数です: ${token}`);
@@ -63,7 +63,7 @@ export function githubCommand(state: GitState, args: string[], simulated: boolea
     }
     return fail('模擬操作: simulate ci pass|fail [番号] / simulate review approve|request-changes [番号] --body "コメント"');
   }
-  if (action === 'view') return success(`#${pr.number} ${pr.title}\n${pr.body}\n${pr.head} → ${pr.base}\n状態: ${pr.status}${pr.draft ? ' (Draft・下書き)' : ''}\nレビュー: ${pr.review?.commitId === latest ? pr.review.result : '承認待ち'}\nCI: ${pr.checks?.commitId === latest ? pr.checks.status : '実行待ち'}`);
+  if (action === 'view') return success(`#${pr.number} ${pr.title}\n${pr.body}\n${pr.head} → ${pr.base}\n状態: ${pr.status}${pr.mergeMethod && pr.mergeMethod !== 'merge' ? `（${pr.mergeMethod}）` : ''}${pr.draft ? ' (Draft・下書き)' : ''}\nレビュー: ${pr.review?.commitId === latest ? pr.review.result : '承認待ち'}\nCI: ${pr.checks?.commitId === latest ? pr.checks.status : '実行待ち'}`);
   if (action === 'checks') return success(`CI: ${pr.checks?.commitId === latest ? pr.checks.status : 'pending'} (${latest})`);
   if (pr.status !== 'open') return fail('PRは開いていません。');
   if (action === 'edit') {
@@ -89,7 +89,8 @@ export function githubCommand(state: GitState, args: string[], simulated: boolea
     return success(`PR #${number} を閉じました。`);
   }
   if (action !== 'merge') return fail('対応コマンド: gh pr create/view/checks/ready/edit/merge/close');
-  if (!merge) return fail('この演習では gh pr merge [番号] --merge を使います。');
+  if (methods.length !== 1) return fail('gh pr merge [番号] に --merge・--squash・--rebase のどれか1つを指定してください。');
+  const method = methods[0];
   if (pr.draft) return fail('Draft PRはマージできません。gh pr ready [番号]でレビュー準備完了にしてください。');
   if (github.requireReview && (pr.review?.commitId !== latest || pr.review.result !== 'approved')) return fail('最新コミットへの承認が必要です。');
   if (github.requireCI && (pr.checks?.commitId !== latest || pr.checks.status !== 'success')) return fail('最新コミットのCI成功が必要です。');
@@ -97,12 +98,46 @@ export function githubCommand(state: GitState, args: string[], simulated: boolea
   const baseId = server.branches[pr.base];
   const common = mergeBase(server.commits, baseId, latest);
   if (!common) return fail('共通の祖先がありません。');
+  if (common === latest) return fail('PRの変更は既に統合先に含まれています。マージは不要です。gh pr closeで閉じられます。');
   const { tree, conflictedPaths } = mergeTrees(server.commits[common].tree, server.commits[baseId].tree, server.commits[latest].tree);
   if (conflictedPaths.length) return fail('競合があります。ローカルでbaseを統合・解消してpushしてください。');
-  const id = newCommitId(state, 'pr-');
-  server.commits[id] = { id, message: `Merge PR #${number}: ${pr.title}`, parents: [baseId, latest], timestamp: Date.now(), author: 'Mock GitHub', changes: [], tree };
-  server.branches[pr.base] = id;
+  const add = (message: string, parents: string[], commitTree: Record<string, string>, author = 'Mock GitHub') => {
+    const id = newCommitId(state, 'pr-');
+    server.commits[id] = { id, message, parents, timestamp: Date.now(), author, changes: [], tree: commitTree };
+    return id;
+  };
+  let replayed = 0;
+  if (method === 'merge') server.branches[pr.base] = add(`Merge PR #${number}: ${pr.title}`, [baseId, latest], tree);
+  else if (method === 'squash') server.branches[pr.base] = add(`${pr.title} (#${number})`, [baseId], tree);
+  else {
+    // Replay each PR commit onto the base, oldest first. Every tree is computed before anything is written,
+    // so a conflict part-way leaves the mock server untouched.
+    const replay: Commit[] = [];
+    for (let id = latest; id !== common; id = server.commits[id].parents[0]) {
+      const commit = server.commits[id];
+      if (!commit || commit.parents.length !== 1) return fail('マージコミットを含むPRは、この模擬環境ではrebase mergeできません。--mergeか--squashを使ってください。');
+      replay.unshift(commit);
+    }
+    const trees: Record<string, string>[] = [];
+    let tip = server.commits[baseId].tree;
+    for (const commit of replay) {
+      const result = mergeTrees(server.commits[commit.parents[0]].tree, tip, commit.tree);
+      if (result.conflictedPaths.length) return fail('rebase mergeで競合します。ローカルでbaseへrebaseして解消し、pushしてください。');
+      trees.push(result.tree);
+      tip = result.tree;
+    }
+    let parent = baseId;
+    replay.forEach((commit, index) => { parent = add(commit.message, [parent], trees[index], commit.author); });
+    server.branches[pr.base] = parent;
+    replayed = replay.length;
+  }
   pr.headCommit = latest;
   pr.status = 'merged';
-  return success(`模擬PR #${number} をマージしました。git fetchでローカルへ取得できます。`);
+  pr.mergeMethod = method;
+  const followUp = 'git fetchでローカルへ取得できます。';
+  if (method === 'merge') return success(`模擬PR #${number} をマージしました。${followUp}`);
+  const rewritten = `元のブランチのコミットは${pr.base}の祖先になりません。git branch -dはupstreamがあればupstreamと、なければHEADと比べるので、upstreamのないブランチは git branch -D で消します。`;
+  return success(method === 'squash'
+    ? `模擬PR #${number} をsquash mergeしました。変更を1つのコミット「${pr.title} (#${number})」にまとめて${pr.base}へ追加しました。${rewritten}${followUp}`
+    : `模擬PR #${number} をrebase mergeしました。${replayed}個のコミットを新しいIDで${pr.base}へ載せ直しました。${rewritten}${followUp}`);
 }

@@ -143,5 +143,7 @@
   "mistake-wrong-branch",
   "mistake-stale-approval",
   "capstone-selective-delivery",
-  "capstone-shared-recovery"
+  "capstone-shared-recovery",
+  "github-squash-merge",
+  "github-rebase-merge"
 ]

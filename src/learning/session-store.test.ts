@@ -37,6 +37,14 @@ describe('session and backup boundaries',()=>{
       expect(engine.getState().patchSession).toBeUndefined();expect(engine.getState().operation).toBeUndefined();
     }
   });
+  it('accepts the recorded merge method and rejects an unknown one',()=>{
+    const scenario=scenarios.find(item=>item.id==='github-squash-merge')!;
+    const engine=new GitEngine(scenario.initialState); engine.execute('gh pr merge 1 --squash');
+    const session=capture(engine,scenario.id);
+    expect(parseSession(JSON.stringify(session),ids).state.github!.pullRequests[1].mergeMethod).toBe('squash');
+    session.state.github!.pullRequests[1].mergeMethod='fast-forward' as never;
+    expect(()=>parseSession(JSON.stringify(session),ids)).toThrow();
+  });
   it('explains an over-long terminal or history instead of reporting a corrupt checkpoint',()=>{
     const storage=new MemoryStorage(); const session=capture(new GitEngine());
     const lines=Array.from({length:10001},()=>({type:'info' as const,content:'x'}));
