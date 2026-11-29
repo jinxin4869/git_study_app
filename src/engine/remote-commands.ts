@@ -23,16 +23,22 @@ function remote(state: GitState, args: string[]): CommandResult {
   return { success: true, message: '', newState: state };
 }
 
-/** Why the remote cannot be reached at its URL, with Git's and GitHub's own wording first; null when it can. */
-function connectionError(state: GitState, remoteName: string): string | null {
-  const connection = state.mockServers[remoteName]?.connection;
-  const url = state.remotes[remoteName];
+/** One spelling per repository: with or without .git or a trailing slash, and ssh://git@host/ as git@host:. */
+const canonical = (url: string) => url.replace(/\/$/, '').replace(/\.git$/, '').replace(/^ssh:\/\/git@([^/]+)\//, 'git@$1:');
+type Server = GitState['mockServers'][string];
+/** Whether a server with known addresses answers at this URL. */
+export const answersAt = (server: Server, url: string) => !!server.connection?.urls.some(known => canonical(known) === canonical(url));
+
+/** Why the server cannot be reached at the URL, in Git's and GitHub's own wording first; null when it can. */
+export function connectionError(server: Server | undefined, url: string | undefined): string | null {
+  const connection = server?.connection;
   if (!connection || url === undefined) return null;
-  const ssh = !url.startsWith('https://');
-  if (!connection.urls.includes(url)) return ssh
+  const ssh = !/^https?:\/\//.test(url);
+  const shown = url.replace(/\/?$/, '/');
+  if (!answersAt(server, url)) return ssh
     ? 'ERROR: Repository not found.\nfatal: Could not read from remote repository.\n（説明）URLの打ち間違いか、アクセス権のないリポジトリです。git remote -vでURLを確かめてください。'
-    : `remote: Repository not found.\nfatal: repository '${url}' not found\n（説明）URLの打ち間違いか、アクセス権のないリポジトリです。git remote -vでURLを確かめてください。`;
-  if (!ssh && connection.httpsPassword === 'rejected') return `remote: Support for password authentication was removed on August 13, 2021.\nfatal: Authentication failed for '${url}'\n（説明）GitHubはHTTPSでのパスワード認証を受け付けません。トークンか資格情報マネージャーを使うか、SSHのURLへ切り替えます。`;
+    : `remote: Repository not found.\nfatal: repository '${shown}' not found\n（説明）URLの打ち間違いか、アクセス権のないリポジトリです。git remote -vでURLを確かめてください。`;
+  if (!ssh && connection.httpsPassword === 'rejected') return `remote: Support for password authentication was removed on August 13, 2021.\nremote: Please see https://docs.github.com/get-started/getting-started-with-git/about-remote-repositories#cloning-with-https-urls for information on currently recommended modes of authentication.\nfatal: Authentication failed for '${shown}'\n（説明）GitHubはHTTPSでのパスワード認証を受け付けません。トークンか資格情報マネージャーを使うか、SSHのURLへ切り替えます。`;
   return null;
 }
 
@@ -48,7 +54,7 @@ function push(state: GitState, args: string[]): CommandResult {
   const branch = positional[1] ?? (tracking ? tracking.slice(1).join('/') : current);
   const server = state.mockServers[remoteName];
   if (!server || !state.remotes[remoteName]) return { success: false, message: `Unknown remote: ${remoteName}` };
-  const unreachable = connectionError(state, remoteName);
+  const unreachable = connectionError(server, state.remotes[remoteName]);
   if (unreachable) return { success: false, message: unreachable };
   if (args.includes('--tags') || (branch && state.tags?.[branch] && !state.branches[branch])) {
     const tags = args.includes('--tags') ? Object.entries(state.tags ?? {}) : [[branch!, state.tags![branch!]]] as [string, { commitId: string; message?: string }][];
@@ -83,7 +89,7 @@ export function fetchRefs(state: GitState, args: string[]): CommandResult {
   const remoteName = args.find(arg => !arg.startsWith('-')) ?? 'origin';
   const server = state.mockServers[remoteName];
   if (!server || !state.remotes[remoteName]) return { success: false, message: `Unknown remote: ${remoteName}` };
-  const unreachable = connectionError(state, remoteName);
+  const unreachable = connectionError(server, state.remotes[remoteName]);
   if (unreachable) return { success: false, message: unreachable };
   for (const [branch, id] of Object.entries(server.branches)) {
     copyHistory(server.commits, state.commits, id);

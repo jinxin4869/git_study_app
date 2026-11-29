@@ -61,7 +61,7 @@ export const remoteScenarios: Scenario[] = [
   lesson('remote-repository-not-found', '「Repository not found」で接続先を直す', 'git fetchが「Repository not found」で失敗します。接続先のURLを確かめて直し、origin/mainを取得してください。正しいリポジトリはexample-org/projectです。', {
     remotes: { origin: 'https://github.com/example-org/projcet.git' }, mockServers: { origin: { commits: { c1, c2 }, branches: { main: 'c2' }, connection: { urls: githubUrls } } }
   }, { remoteBranches: { 'origin/main': 'c2' } }, ['git remote -v', 'git remote set-url origin https://github.com/example-org/project.git', 'git fetch origin']),
-  lesson('remote-https-auth', 'HTTPSの認証失敗からSSHへ切り替える', 'git push origin mainが認証エラーで失敗します。GitHubはHTTPSでのパスワード認証を受け付けません。この演習ではSSH鍵を登録済みとして、originをSSHのURL（git@github.com:example-org/project.git）へ切り替えてpushしてください。', {
+  lesson('remote-https-auth', 'HTTPSの認証失敗からSSHへ切り替える', 'git push origin mainが認証エラーで失敗します。このリポジトリは非公開なので、取得にもpushにも認証が要り、GitHubはHTTPSでのパスワード認証を受け付けません。この演習ではSSH鍵を登録済みとして、originをSSHのURL（git@github.com:example-org/project.git）へ切り替えてpushしてください。', {
     commits: { c1, c5: localFix }, branches: { main: 'c5' }, workingDirectory: localFix.tree,
     remotes: { origin: 'https://github.com/example-org/project.git' }, mockServers: { origin: { commits: { c1 }, branches: { main: 'c1' }, connection: { urls: githubUrls, httpsPassword: 'rejected' } } }
   }, { remotes: { origin: 'git@github.com:example-org/project.git' }, serverBranches: { main: 'c5' } }, ['git remote set-url origin git@github.com:example-org/project.git', 'git push origin main'])

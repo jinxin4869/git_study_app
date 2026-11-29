@@ -10,7 +10,7 @@ import { diffLines } from 'diff';
 import { mergeTrees } from './merge-content';
 import { tokenizeCommand, validateCommandOptions, commandHelp, unsupportedArgument } from './command-input';
 import { inspectCommand, READ_ONLY_COMMANDS } from './inspect-commands';
-import { fetchRefs, remoteCommand } from './remote-commands';
+import { answersAt, fetchRefs, remoteCommand } from './remote-commands';
 import { stashCommand } from './stash-commands';
 import { isUnmerged, hasUnmergedPaths, clearUnmergedPaths } from './conflicts';
 import { newCommitId } from './simulation-ids';
@@ -217,14 +217,17 @@ export class GitEngine {
         return this.init();
       case 'clone': {
         if (args.length !== 1) return { success: false, message: 'このアプリでは git clone <模擬URL> を指定してください。保存先や追加引数には未対応です。' };
-        const name = Object.keys(this.state.remotes).find(remote => this.state.remotes[remote] === args[0]);
+        // A server with known addresses is found by any spelling of them, so clone meets the same connection checks.
+        const name = Object.keys(this.state.remotes).find(remote => this.state.remotes[remote] === args[0] || answersAt(this.state.mockServers[remote] ?? { branches: {}, commits: {} }, args[0]));
         const server = name ? this.state.mockServers[name] : undefined;
         if (!server?.branches.main) return { success: false, message: '模擬環境に登録されたURLを指定してください。' };
         const servers = cloneGitData(this.state.mockServers);
         this.state = this.createInitialState();
         this.state.remotes.origin = args[0];
         this.state.mockServers = dictionary({ ...servers, origin: cloneGitData(server) });
-        fetchRefs(this.state, ['origin']);
+        // A refused connection fails here; execute then restores the state from before the clone.
+        const fetched = fetchRefs(this.state, ['origin']);
+        if (!fetched.success) return { success: false, message: fetched.message };
         this.state.branches.main = server.branches.main;
         this.state.workingDirectory = { ...this.state.commits[server.branches.main].tree };
         this.state.upstreams = { main: 'origin/main' };
