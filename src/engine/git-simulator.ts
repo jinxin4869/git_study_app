@@ -8,11 +8,12 @@ import { advancedCommand } from './advanced-simulator';
 import { isIgnored } from './gitignore';
 import { diffLines } from 'diff';
 import { mergeTrees } from './merge-content';
-import { tokenizeCommand, validateCommandOptions, commandHelp, commandSyntax, unsupportedArgument } from './command-input';
+import { tokenizeCommand, validateCommandOptions, commandHelp, unsupportedArgument } from './command-input';
 import { inspectCommand } from './inspect-commands';
 import { fetchRefs, remoteCommand } from './remote-commands';
+import { stashCommand } from './stash-commands';
 import { isUnmerged, hasUnmergedPaths, clearUnmergedPaths } from './conflicts';
-import { newCommitId, uniqueSimulationId } from './simulation-ids';
+import { newCommitId } from './simulation-ids';
 
 export interface ConflictResolutionSession {
   path: string;
@@ -229,7 +230,7 @@ export class GitEngine {
       case 'reset':
         return this.reset(args);
       case 'stash':
-        return this.stash(args);
+        return stashCommand(this.state, args);
       case 'merge':
         return this.merge(args);
       case 'rebase':
@@ -316,74 +317,6 @@ export class GitEngine {
    * Implements `git stash`.
    * Supports push, pop, apply, list.
    */
-  private stash(args: string[]): CommandResult {
-    const explicitAction = args[0] && !args[0].startsWith('-');
-    const action = explicitAction ? args[0] : 'push';
-    const rest = explicitAction ? args.slice(1) : args;
-    const flags = new Set<string>();
-    const targets: string[] = [];
-    let message: string | undefined;
-    for (let i = 0; i < rest.length; i++) {
-      const arg = rest[i];
-      if (arg === '-m') message = rest[++i];
-      else if (['-u', '--include-untracked', '--index'].includes(arg)) flags.add(arg);
-      else targets.push(arg);
-    }
-    const usage = `このアプリのstash: ${commandSyntax('stash')}。未対応のパスや余分な引数は実行しません。`;
-    if (!['push', 'save', 'list', 'show', 'drop', 'apply', 'pop'].includes(action)) return { success: false, message: usage };
-    if (action === 'push' || action === 'save') {
-      if ((action === 'push' && targets.length) || flags.has('--index') || targets.some(arg => arg.startsWith('-'))) return { success: false, message: usage };
-      if (hasUnmergedPaths(this.state)) return { success: false, message: 'stashする前に競合を解消してstageしてください。' };
-    } else if ((action === 'list' && targets.length) || targets.length > 1 || message !== undefined || [...flags].some(flag => flag !== '--index' || !['apply', 'pop'].includes(action))) return { success: false, message: usage };
-    const head = headTree(this.state);
-    if (action === 'push' || action === 'save') {
-      if (this.state.pendingMerge) return { success: false, message: 'Resolve or abort the merge first.' };
-      const includeUntracked = flags.has('-u') || flags.has('--include-untracked');
-      const effectiveIndex = indexTree(this.state);
-      const tracked = new Set([...Object.keys(head), ...Object.keys(effectiveIndex)]);
-      const hidden = Object.fromEntries(Object.entries(head).filter(([path]) => !inSparseScope(this.state, path)));
-      const shouldSave = (path: string) => tracked.has(path) || (includeUntracked && !isIgnored(this.state, path));
-      const saved = { ...hidden, ...Object.fromEntries(Object.entries(this.state.workingDirectory).filter(([path]) => shouldSave(path))) };
-      const changed = !sameTree(head, effectiveIndex) || !sameTree(head, saved);
-      if (!changed) return { success: false, message: 'No local changes to save.' };
-      message ??= action === 'save' ? targets.join(' ') : `WIP on ${this.state.HEAD.value}`;
-      this.state.stash.push({ id: uniqueSimulationId(this.state.stash.map(item => item.id)), message: message || 'WIP', baseTree: { ...head }, index: cloneGitData(this.state.index), workingDirectory: saved, timestamp: Date.now() });
-      const preserved = Object.fromEntries(Object.entries(this.state.workingDirectory).filter(([path]) => !shouldSave(path)));
-      this.state.index = dictionary();
-      this.state.workingDirectory = { ...head, ...preserved };
-      return { success: true, message: 'Saved changes.', newState: this.getState() };
-    }
-    if (action === 'list') return { success: true, message: [...this.state.stash].reverse().map((entry, i) => `stash@{${i}}: ${entry.message}`).join('\n') || 'stash list is empty' };
-    const rawReference = targets[0] ?? 'stash@{0}';
-    const reference = /^\d+$/.test(rawReference) ? `stash@{${rawReference}}` : rawReference;
-    const match = reference.match(/^stash@\{([0-9]+)\}$/);
-    const index = match ? this.state.stash.length - 1 - Number(match[1]) : -1;
-    const entry = this.state.stash[index];
-    if (!entry) return { success: false, message: 'Stash entry not found.' };
-    if (action === 'drop') {
-      this.state.stash.splice(index, 1);
-      return { success: true, message: 'Dropped stash.', newState: this.getState() };
-    }
-    const original = entry.baseTree ?? head;
-    if (action === 'show') {
-      let message = '';
-      for (const path of new Set([...Object.keys(original), ...Object.keys(entry.workingDirectory)])) if (original[path] !== entry.workingDirectory[path]) message += generateDiff(path, original[path] ?? '', entry.workingDirectory[path] ?? '');
-      return { success: true, message };
-    }
-    if (action !== 'pop' && action !== 'apply') return { success: false, message: 'Supported: stash push/list/show/apply/pop/drop' };
-    if (!cleanTrackedFiles(this.state)) return { success: false, message: 'Commit or stash current changes before applying.' };
-    const snapshot = (tree: Record<string, string>): Commit => ({ id: 'stash-snapshot', tree: dictionary(tree), parents: [], message: 'stash', author: 'User', changes: [], timestamp: 0 });
-    const hidden = Object.fromEntries(Object.entries(head).filter(([path]) => !inSparseScope(this.state, path)));
-    const merged = this.performThreeWayMerge(snapshot(original), snapshot({ ...hidden, ...this.state.workingDirectory }), snapshot(entry.workingDirectory));
-    this.state.workingDirectory = merged.tree;
-    if (merged.hasConflict) {
-      this.state.unmergedPaths = merged.conflictedPaths;
-      return { success: false, message: 'Stash conflict: resolve the files; the stash has been kept.', newState: this.getState() };
-    }
-    this.state.index = flags.has('--index') ? cloneGitData(Object.fromEntries(Object.entries(entry.index).filter(([path, file]) => file.status === 'deleted' || file.content !== original[path]))) : dictionary();
-    if (action === 'pop') this.state.stash.splice(index, 1);
-    return { success: true, message: 'Applied stash changes.', newState: this.getState() };
-  }
 
   private merge(args: string[]): CommandResult {
     const targets = args.filter(arg => !['--abort', '--no-ff', '--ff-only'].includes(arg));
