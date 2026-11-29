@@ -16,8 +16,24 @@ export function calculateGraphLayout(state: GitState): { nodes: Node[], links: L
   const nodes: Node[] = [];
   const links: Link[] = [];
   
-  // コミットをタイムスタンプ順にソート
-  const commits = Object.values(state.commits).sort((a, b) => a.timestamp - b.timestamp);
+  // コミットをタイムスタンプ順にソート。同じ時刻（教材の初期状態や、1回の操作で作ったコミット）では、
+  // 親を子より先に置くため、親子の深さで並べる
+  const depth = new Map<string, number>();
+  const depthOf = (start: string): number => {
+    // Iterative so a long linear history cannot overflow the stack; 0 marks "in progress" against cycles.
+    const stack = [start];
+    while (stack.length) {
+      const id = stack[stack.length - 1];
+      const parents = (state.commits[id]?.parents ?? []).filter(parent => state.commits[parent]);
+      if (!depth.has(id)) depth.set(id, 0);
+      const pending = parents.filter(parent => !depth.has(parent));
+      if (pending.length) { stack.push(...pending); continue; }
+      depth.set(id, 1 + Math.max(0, ...parents.map(parent => depth.get(parent)!)));
+      stack.pop();
+    }
+    return depth.get(start)!;
+  };
+  const commits = Object.values(state.commits).sort((a, b) => a.timestamp - b.timestamp || depthOf(a.id) - depthOf(b.id));
   
   // レーン（Y軸）の割り当てロジック
   const lanes: Record<string, number> = {}; // commitId -> laneIndex
