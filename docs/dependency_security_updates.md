@@ -200,3 +200,18 @@ Dependabotの[#64](https://github.com/jinxin4869/git_study_app/pull/64)で、fra
 `npm run licenses:refresh`で3環境の一覧と目録を作り直し、参照されなくなった本文4件を削除しました。上流の証跡は、eslint-config-next・@next/eslint-plugin-nextをv16.4.6、@rolldown/binding-*（5件）をv1.2.19のタグのコミットへ更新しました。本文のハッシュは以前と同じです。
 
 監査（npm 11.21.0）は、本番依存が0件、全依存がmoderate 7件（eslint-config-next経由のtypescript-eslintとminimatch）で、変わりません。
+
+## Next.js 16.4.6（2026-11-29 JST）
+
+Next.jsを15.5.29から16.4.6へ上げました（[#51](https://github.com/jinxin4869/git_study_app/issues/51)で判断）。16.4.6は公開から20日経っていて、すでに入っているeslint-config-next 16.4.6と版がそろいます。
+
+[公式の移行ガイド](https://nextjs.org/docs/app/guides/upgrading/version-16)の破壊的変更のうち、このアプリに当てはまるのは次の2つです。
+
+- `next build`がTurbopackで行われるようになった。ビルドの成果物が変わるので、全E2Eと公開版のsmokeで確かめる
+- 対応ブラウザの下限がChrome・Edge・Firefox 111、Safari 16.4になった。READMEの動作環境に書いた
+
+非同期になったRequest API（`params`・`searchParams`・`cookies()`・`headers()`）、middleware、`next/image`、`next lint`、AMP、runtime configは使っていません。ビルドのときにNext.jsが`tsconfig.json`の`jsx`を`react-jsx`に書き換えたので、その変更も含めています。
+
+ライセンス記録は`npm run licenses:refresh`で作り直しました。Next.js 16が同梱する依存の本文が増え、参照されなくなった本文3件を削除しました。上流の証跡は、`@next/env`と`@next/swc-*`（5件）をv16.4.6のタグのコミットへ更新しました。`license.md`のハッシュは以前と同じです。
+
+監査（npm 11.21.0）は、本番依存が0件、全依存がmoderate 7件で、変わりません。

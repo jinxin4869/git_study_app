@@ -17,7 +17,7 @@
 | diff | 9.0.0 | [BSD-3-Clause](packages/diff.txt) |
 | framer-motion | 14.14.0 | [MIT](packages/framer-motion.txt) |
 | lucide-react | 1.77.0 | [ISCと同梱の追加表記](packages/lucide-react.txt) |
-| next | 15.5.29 | [MIT](packages/next.txt) |
+| next | 16.4.6 | [MIT](packages/next.txt) |
 | react | 19.3.1 | [MIT](packages/react.txt) |
 | react-dom | 19.3.1 | [MIT](packages/react-dom.txt) |
 | tailwind-merge | 3.7.1 | [MIT](packages/tailwind-merge.txt) |
