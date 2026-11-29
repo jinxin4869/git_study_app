@@ -192,3 +192,11 @@ diff 9は型定義を同梱しているので、使われていなかった`@typ
 ## framer-motion 14.7.1（2026-11-28 JST）
 
 [#39](https://github.com/jinxin4869/git_study_app/pull/39)と同じく、framer-motionを12.23.24から14.7.1へ上げました。このアプリが使うのは`motion`と`useReducedMotion`だけです（トップページ、学習画面、コミットグラフ）。13.0は任意依存の`@emotion/is-prop-valid`を外し、14.0は13.0〜13.4との互換のために残していた内部APIを外しました。どちらもこのアプリでは使っていません。React 19はpeerの範囲内です。
+
+## 互換範囲の11件（2026-11-29 JST）
+
+Dependabotの[#64](https://github.com/jinxin4869/git_study_app/pull/64)で、framer-motion 14.14.0、lucide-react 1.77.0、tailwind-merge 3.7.1、@playwright/test 1.65.1、@tailwindcss/postcss・tailwindcss 4.3.5、vitest・@vitest/coverage-v8 5.1.1、axe-core 4.14.1、eslint-config-next 16.4.6、vite 8.3.8を取り込みました。公開から7日経つまで提案しない設定（[#62](https://github.com/jinxin4869/git_study_app/pull/62)）の後に作られたまとめです。
+
+`npm run licenses:refresh`で3環境の一覧と目録を作り直し、参照されなくなった本文4件を削除しました。上流の証跡は、eslint-config-next・@next/eslint-plugin-nextをv16.4.6、@rolldown/binding-*（5件）をv1.2.19のタグのコミットへ更新しました。本文のハッシュは以前と同じです。
+
+監査（npm 11.21.0）は、本番依存が0件、全依存がmoderate 7件（eslint-config-next経由のtypescript-eslintとminimatch）で、変わりません。
