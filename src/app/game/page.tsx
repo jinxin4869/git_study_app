@@ -393,6 +393,7 @@ function LearningSession() {
     // コマンド実行
     let result: CommandResult;
     // execute restores its own state on any error, so no copy is taken here; this catch only reports.
+    const versionBefore = engine.version;
     try { result = engine.execute(cmd); }
     catch {
       result = { success: false, message: '予期しないエラーが起きたため、このコマンドの直前へ戻しました。入力を確認するか演習をリセットしてください。' };
@@ -402,9 +403,11 @@ function LearningSession() {
       setOutput(prev => [...prev, { type: result.success ? 'success' : 'error', content: result.message }]);
     }
 
-    // Conflicts can change files even when the command reports failure.
-    const nextState = engine.getState();
-    setState(nextState);
+    // Conflicts can change files even when the command reports failure, so the version decides, not success.
+    // An unchanged state keeps the same object, which spares the copy and the graph's layout and re-render.
+    const changed = engine.version !== versionBefore;
+    const nextState = changed ? engine.getState() : state;
+    if (changed) setState(nextState);
     if (nextState.activeWorktree !== state.activeWorktree) setSelectedFile(null);
     if (resolvingFile && !engine.isConflictResolutionCurrent(resolvingFile)) setResolvingFile(null);
     const nextAssessment = currentScenario ? assessGoal(nextState, currentScenario, cmd, result) : null;

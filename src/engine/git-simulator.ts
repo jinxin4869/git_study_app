@@ -54,6 +54,9 @@ export class GitEngine {
   /**
    * Returns a deep copy of the current state.
    */
+  /** Advances whenever the state changes, so callers can skip copying and re-rendering an unchanged state. */
+  public get version(): number { return this.revision; }
+
   public getState(): GitState {
     return cloneGitData(this.state);
   }
