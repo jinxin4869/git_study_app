@@ -194,7 +194,7 @@ GitHub ActionsではmainへのpushとPRごとに、lint・型チェック・ユ�
 
 -   [2026-10-03時点の改善と検証](docs/learning_refinements.md): スクロール、全教材レビュー、採点・入力・保存の修正と当時の限界
 -   [最新の公開確認と再監査](docs/post_release_verification.md): 依存更新後の公開SHA、18件の公開テスト、4点の対応状況
--   [実機確認の手順と結果票](docs/manual_device_checks.md): IME、ソフトキーボード、読み上げ、Safari、ページズームの未検証項目
+-   [実機確認の手順と結果票](docs/manual_device_checks.md): IME、ソフトキーボード、読み上げ、Safari、ページズームの手順と、Playwrightで自動で確かめている範囲
 -   [公開確認と戻し方](docs/release_runbook.md): PR/本番確認、版付き再現情報、保存互換性、rollback
 -   [実務向けGit学習カリキュラム](docs/practical_git_curriculum.md): 12章の学習順序、153演習の対応状況、手順付き7つとヒントなし2つの総合課題、再現範囲
 -   [画面修正とE2Eテスト](docs/audits/ui_fixes_and_e2e.md): 監査の5項目への対応、28ケースのブラウザテストとCI
