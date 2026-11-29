@@ -8,8 +8,8 @@ import { advancedCommand } from './advanced-simulator';
 import { isIgnored } from './gitignore';
 import { diffLines } from 'diff';
 import { mergeContent } from './merge-content';
-import { fileStates } from './file-states';
-import { tokenizeCommand, validateCommandOptions, commandHelp, commandSyntax } from './command-input';
+import { tokenizeCommand, validateCommandOptions, commandHelp, commandSyntax, unsupportedArgument } from './command-input';
+import { inspectCommand } from './inspect-commands';
 import { isUnmerged, hasUnmergedPaths, clearUnmergedPaths } from './conflicts';
 import { newCommitId, uniqueSimulationId } from './simulation-ids';
 
@@ -191,6 +191,8 @@ export class GitEngine {
     if (cmd === 'init' && args.length) return { success: false, message: 'このアプリは引数なしのgit initに対応しています。' };
     const advanced = advancedCommand(this.state, cmd, args);
     if (advanced) return advanced;
+    const inspected = inspectCommand(this.state, cmd, args);
+    if (inspected) return inspected;
 
     switch (cmd) {
       case 'init':
@@ -214,19 +216,8 @@ export class GitEngine {
         return this.add(args);
       case 'commit':
         return this.commit(args);
-      case 'status':
-        return this.status(args);
       case 'clean':
         return cleanPreview(this.state, args);
-      case 'blame':
-        return this.blame(args);
-      case 'log':
-        return this.log(args);
-      case 'show':
-        return this.show(args);
-      case 'reflog':
-        if (args.length) return { success: false, message: 'このアプリは引数なしのgit reflogに対応しています。' };
-        return { success: true, message: (this.state.reflog ?? []).map((entry, i) => `${entry.id} HEAD@{${i}}: ${entry.command}`).join('\n') };
       case 'tag':
         return this.tag(args);
       case 'config':
@@ -245,8 +236,6 @@ export class GitEngine {
         return this.pull(args);
       case 'merge':
         return this.merge(args);
-      case 'diff':
-        return this.diff(args);
       case 'rebase':
         return this.rebase(args);
       case 'cherry-pick':
@@ -721,7 +710,7 @@ export class GitEngine {
       } else if (arg === '--amend') amend = true;
       else if (arg === '--no-edit') noEdit = true;
       else {
-        return this.unsupportedArgument('commit', arg, '-m <message>, --amend, --no-edit (with --amend)', [
+        return unsupportedArgument('commit', arg, '-m <message>, --amend, --no-edit (with --amend)', [
           '-a', '--all', '--allow-empty', '--allow-empty-message', '--message', '-F', '--file',
           '--author', '--date', '-s', '--signoff', '-S', '--gpg-sign', '-q', '--quiet', '-v', '--verbose',
           '--dry-run', '--no-verify', '-n', '--only', '-o', '--include', '-i', '--fixup', '--squash', '--reset-author',
@@ -753,77 +742,6 @@ export class GitEngine {
     this.state.index = dictionary();
     delete this.state.pendingMerge;
     return { success: true, message: `[${this.state.HEAD.value}] ${message}`, newState: this.getState() };
-  }
-
-  private status(args: string[] = []): CommandResult {
-    for (const arg of args) {
-      if (arg !== '--ignored') return this.unsupportedArgument('status', arg, '--ignored', [
-        '-s', '--short', '-b', '--branch', '--porcelain', '-z', '--null', '-u', '--untracked-files',
-        '--show-stash', '--ignore-submodules', '--column', '--no-column', '--ahead-behind', '--no-ahead-behind', '--verbose', '-v',
-      ]);
-    }
-    const files = fileStates(this.state);
-    const conflicts = files.filter(file => file.conflict);
-    const staged = files.filter(file => file.staged && !file.conflict);
-    const modified = files.filter(file => file.unstaged && !file.conflict);
-    const untracked = files.filter(file => file.untracked && !file.conflict);
-    const ignored = files.filter(file => file.ignored);
-    const lines = [this.state.HEAD.type === 'branch' ? `On branch ${this.state.HEAD.value}` : `HEAD detached at ${this.state.HEAD.value}`];
-    if (conflicts.length) lines.push('Unmerged paths:', ...conflicts.map(file => `  unmerged: ${file.path}`));
-    if (staged.length) lines.push('Changes to be committed:', ...staged.map(file => `  ${file.staged === 'deleted' ? 'deleted' : 'staged'}: ${file.path}`));
-    if (modified.length) lines.push('Changes not staged for commit:', ...modified.map(file => `  ${file.unstaged === 'deleted' ? 'deleted' : 'modified'}: ${file.path}`));
-    if (untracked.length) lines.push('Untracked files:', ...untracked.map(file => `  ${file.path}`));
-    if (args.includes('--ignored') && ignored.length) lines.push('Ignored files:', ...ignored.map(file => `  ${file.path}`));
-    if (!staged.length && !modified.length && !untracked.length && !conflicts.length) lines.push('nothing to commit, working tree clean');
-    return { success: true, message: lines.join('\n') };
-  }
-
-  private unsupportedArgument(command: string, arg: string, supported: string, knownOptions: string[]): CommandResult {
-    const known = knownOptions.includes(arg.split('=')[0]) ||
-      knownOptions.some(option => !option.startsWith('--') && arg.startsWith(option) && arg !== option);
-    const reason = !arg.startsWith('-') || known ? 'このアプリでは未対応の引数' : '不明または未対応のオプション';
-    return { success: false, message: `git ${command}: ${reason}: ${arg}\n対応: ${supported}` };
-  }
-
-  private log(args: string[] = []): CommandResult {
-    const separatorAt = args.indexOf('--');
-    const options = separatorAt < 0 ? args : args.slice(0, separatorAt);
-    for (let i = 0; i < options.length; i++) {
-      if (options[i] === '--grep') { i++; continue; }
-      if (!['--oneline', '--graph', '--all'].includes(options[i])) return { success: false, message: 'このアプリはlogの--oneline、--graph、--all、--grep <文字列>、-- <一つのパス>に対応しています。' };
-    }
-    if (separatorAt >= 0 && args.length !== separatorAt + 2) return { success: false, message: 'logの -- の後に一つのパスを指定してください。' };
-    const currentCommitId = this.resolveHeadCommitId();
-    if (!currentCommitId) {
-      return { success: false, message: "fatal: your current branch 'main' does not have any commits yet" };
-    }
-
-    const ids: string[] = [];
-    const pending = args.includes('--all') ? Object.values(this.state.branches).concat(Object.values(this.state.remoteBranches)) : [currentCommitId];
-    const seen = new Set<string>();
-    while (pending.length) {
-      const id = pending.shift()!;
-      const commit = this.state.commits[id];
-      if (!commit || seen.has(id)) continue;
-      seen.add(id);
-      ids.push(id);
-      pending.push(...commit.parents);
-    }
-    const separator = args.indexOf('--');
-    const file = separator >= 0 ? args[separator + 1] : undefined;
-    const grep = args.indexOf('--grep');
-    const selected = ids.filter(id => {
-      const commit = this.state.commits[id];
-      if (grep >= 0 && !commit.message.includes(args[grep + 1] ?? '')) return false;
-      if (file) return commit.tree[file] !== this.state.commits[commit.parents[0]]?.tree[file];
-      return true;
-    });
-    const output = selected.map(id => {
-      const commit = this.state.commits[id];
-      const graph = args.includes('--graph') ? `* [${commit.parents.join(', ')}] ` : '';
-      return args.includes('--oneline') ? `${graph}${id} ${commit.message}` : `${graph}commit ${id}\nAuthor: ${commit.author}\nDate: ${new Date(commit.timestamp).toISOString()}\n\n    ${commit.message}`;
-    });
-    return { success: true, message: output.join('\n\n') };
   }
 
   private configure(args: string[]): CommandResult {
@@ -864,21 +782,6 @@ export class GitEngine {
     if (annotated && !message) return { success: false, message: 'Annotated tags require -m.' };
     this.state.tags[name] = { commitId: id, ...(annotated ? { message } : {}) };
     return { success: true, message: '', newState: this.getState() };
-  }
-
-  private show(args: string[]): CommandResult {
-    if (args.length > 1) return { success: false, message: 'このアプリはshow [コミットまたはコミット:パス]に対応しています。' };
-    const value = args[0] ?? 'HEAD';
-    const [reference, path] = value.split(':');
-    const id = resolveRevision(this.state, reference);
-    if (!id) return { success: false, message: 'Commit not found.' };
-    const commit = this.state.commits[id];
-    if (path) return commit.tree[path] === undefined ? { success: false, message: 'File not found.' } : { success: true, message: commit.tree[path] };
-    const parent = this.state.commits[commit.parents[0]]?.tree ?? {};
-    let message = `commit ${id}\n${commit.message}\n`;
-    if (this.state.tags?.[reference]?.message) message = `tag ${reference}\n${this.state.tags[reference].message}\n` + message;
-    for (const file of new Set([...Object.keys(parent), ...Object.keys(commit.tree)])) if (parent[file] !== commit.tree[file]) message += generateDiff(file, parent[file] ?? '', commit.tree[file] ?? '');
-    return { success: true, message };
   }
 
   private resolveHeadCommitId(): string | null {
@@ -948,7 +851,7 @@ export class GitEngine {
         create = args[++i];
       } else if (!pathsOnly && ['-d', '--detach'].includes(arg)) detach = true;
       else if (!pathsOnly && ['-t', '--track'].includes(arg)) track = true;
-      else if (!pathsOnly && arg.startsWith('-')) return this.unsupportedArgument('switch', arg, '<branch>, -c <new-branch> [start-point], --detach [commit], --track <remote/branch>', ['-C', '--force-create', '-f', '--force', '--discard-changes', '--orphan', '--guess', '--no-guess', '--merge']);
+      else if (!pathsOnly && arg.startsWith('-')) return unsupportedArgument('switch', arg, '<branch>, -c <new-branch> [start-point], --detach [commit], --track <remote/branch>', ['-C', '--force-create', '-f', '--force', '--discard-changes', '--orphan', '--guess', '--no-guess', '--merge']);
       else targets.push(arg);
     }
     if (targets.length > 1 || (detach && (create !== undefined || track))) return { success: false, message: 'Specify one target and choose either a branch or --detach.' };
@@ -1051,29 +954,6 @@ export class GitEngine {
   /**
    * Implements `git diff`.
    */
-  private diff(args: string[]): CommandResult {
-    const cached = args.includes('--cached') || args.includes('--staged');
-    const separator = args.indexOf('--');
-    const revisions = (separator < 0 ? args : args.slice(0, separator)).filter(arg => !arg.startsWith('-'));
-    const files = separator < 0 ? [] : args.slice(separator + 1);
-    if (revisions.length > 2 || (cached && revisions.length)) return { success: false, message: 'Use diff [commit [commit]] -- [path], or diff --staged.' };
-    let left = cached ? headTree(this.state) : indexTree(this.state);
-    let right = cached ? indexTree(this.state) : this.state.workingDirectory;
-    if (revisions.length) {
-      const ids = revisions.map(value => resolveRevision(this.state, value));
-      if (ids.some(id => !id)) return { success: false, message: 'Revision not found.' };
-      left = this.state.commits[ids[0]!].tree;
-      if (ids[1]) right = this.state.commits[ids[1]].tree;
-    }
-    const paths = cached || revisions.length ? new Set([...Object.keys(left), ...Object.keys(right)]) : new Set(Object.keys(left));
-    let output = '';
-    for (const path of paths) {
-      if (!cached && !revisions.length && !inSparseScope(this.state, path)) continue;
-      if (files.length && !files.some(file => path === file || path.startsWith(file + '/'))) continue;
-      if (left[path] !== right[path]) output += args.includes('--name-only') ? path + '\n' : generateDiff(path, left[path] ?? '', right[path] ?? '');
-    }
-    return { success: true, message: output };
-  }
 
   private startPatch(path?: string): CommandResult {
     const index = indexTree(this.state);
@@ -1106,32 +986,6 @@ export class GitEngine {
     if (session.cursor < 0) { delete this.state.patchSession; return { success: true, message: '選択した変更だけをステージしました。', newState: this.getState() }; }
     const chunk = session.chunks[session.cursor];
     return { success: true, message: generateDiff(session.path, chunk.before, chunk.after) + '\nStage this hunk [y,n,q]?', newState: this.getState() };
-  }
-
-  private blame(args: string[]): CommandResult {
-    if (args.filter(arg => arg !== '--').length !== 1) return { success: false, message: 'このアプリは git blame [--] <一つの追跡ファイル> に対応しています。' };
-    const path = args.filter(arg => arg !== '--').at(-1);
-    if (!path || headTree(this.state)[path] === undefined) return { success: false, message: '追跡されているファイルを指定してください。' };
-    const history: Commit[] = [];
-    let id = this.resolveHeadCommitId();
-    while (id && this.state.commits[id]) { history.unshift(this.state.commits[id]); id = this.state.commits[id].parents[0]; }
-    const lines = (text: string) => text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
-    let previous = '';
-    let origins: string[] = [];
-    for (const commit of history) {
-      const content = commit.tree[path] ?? '';
-      const next: string[] = [];
-      let cursor = 0;
-      for (const part of diffLines(previous, content)) {
-        const count = lines(part.value).length;
-        if (part.added) next.push(...Array<string>(count).fill(commit.id));
-        else if (part.removed) cursor += count;
-        else { next.push(...origins.slice(cursor, cursor + count)); cursor += count; }
-      }
-      previous = content;
-      origins = next;
-    }
-    return { success: true, message: lines(previous).map((line, i) => `${origins[i]} (${this.state.commits[origins[i]]?.author ?? 'User'} ${i + 1}) ${line.trimEnd()}`).join('\n') };
   }
 
   private restore(args: string[]): CommandResult {
@@ -1188,7 +1042,7 @@ export class GitEngine {
       if (!pathsOnly && arg === '--') pathsOnly = true;
       else if (!pathsOnly && arg === '--cached') cached = true;
       else if (!pathsOnly && ['-f', '--force'].includes(arg)) force = true;
-      else if (!pathsOnly && arg.startsWith('-')) return this.unsupportedArgument('rm', arg, '[--cached] [-f|--force] [--] <file>', ['-r', '-n', '--dry-run', '-q', '--quiet', '--ignore-unmatch', '--sparse', '--pathspec-from-file']);
+      else if (!pathsOnly && arg.startsWith('-')) return unsupportedArgument('rm', arg, '[--cached] [-f|--force] [--] <file>', ['-r', '-n', '--dry-run', '-q', '--quiet', '--ignore-unmatch', '--sparse', '--pathspec-from-file']);
       else paths.push(arg);
     }
     if (paths.length !== 1) return { success: false, message: 'このアプリでは git rm [--cached] [-f|--force] [--] <file> で一つのファイルを指定してください。' };
