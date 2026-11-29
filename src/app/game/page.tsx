@@ -115,13 +115,15 @@ function LearningSession() {
   const [completionFilter, setCompletionFilter] = useState('all');
   const [hintUsage, setHintUsage] = useState(saved.snapshot.hints);
   const query = search.trim().toLocaleLowerCase();
+  // Older records lack a per-completion hint level, so they fall back to the highest stage ever opened.
+  const lastHintLevel = (id: string) => completionDetails.get(id)?.hintLevel ?? hintUsage.get(id) ?? 0;
   const matchesCompletion = (id: string) => {
     const done = completedIds.has(id);
     if (completionFilter === 'unfinished') return !done;
     if (completionFilter === 'completed') return done;
-    // Older records lack a per-completion hint level, so they fall back to the highest stage ever opened.
-    if (completionFilter === 'hinted') return done && (completionDetails.get(id)?.hintLevel ?? hintUsage.get(id) ?? 0) > 0;
-    return completionFilter === 'all' || (done && !(hintUsage.get(id) ?? 0));
+    // The two hint filters split completed lessons by the same last-completion rule, so none falls between them.
+    if (completionFilter === 'hinted') return done && lastHintLevel(id) > 0;
+    return completionFilter === 'all' || (done && lastHintLevel(id) === 0);
   };
   const completionNote = (id: string) => {
     const detail = completionDetails.get(id);
@@ -158,7 +160,7 @@ function LearningSession() {
    * 状態をシナリオの初期状態にリセットします。
    */
   const loadScenario = useCallback((scenario: Scenario) => {
-    attemptStartedAt.current = Date.now();
+    attemptStartedAt.current = performance.now();
     setTerminalSession(previous => previous + 1);
     setGraphSession(previous => previous + 1);
     setHintLevel(0);
@@ -211,7 +213,7 @@ function LearningSession() {
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);
   }, []);
-  useEffect(() => { attemptStartedAt.current = Date.now(); }, []);
+  useEffect(() => { attemptStartedAt.current = performance.now(); }, []);
 
   const saveSelection = (id: string | null, nextCategory = category, nextSearch = search) => {
     const error = storeRef.current?.select({ lastId: id, category: nextCategory, search: nextSearch }) ?? (storeRef.current ? null : '演習選択を保存できません。保存を再試行してください。');
@@ -279,7 +281,8 @@ function LearningSession() {
     setCompletionReasons(assessment.conditions.map(item => item.label));
     setCompletedIds(previous => new Set(previous).add(scenario.id));
     const timestamp = Date.now();
-    const details: CompletionDetails = { hintLevel: usedHintLevel, ...(attemptStartedAt.current === null ? {} : { durationMs: timestamp - attemptStartedAt.current }) };
+    // Monotonic clock: a wall-clock change during the attempt must not produce a negative time.
+    const details: CompletionDetails = { hintLevel: usedHintLevel, ...(attemptStartedAt.current === null ? {} : { durationMs: Math.round(performance.now() - attemptStartedAt.current) }) };
     setCompletionDetails(previous => new Map(previous).set(scenario.id, details));
     const error = storeRef.current?.complete(scenario.id, timestamp, details) ?? (storeRef.current ? null : '保存領域を利用できません。保存を再試行してください。');
     if (error) {
@@ -528,7 +531,7 @@ function LearningSession() {
           </div>
           <p className="text-xs text-gray-400">難易度は操作の判断量に基づく編集上の分類です。所要時間は未計測の目安です。</p>
           <label className="block text-sm">難易度<select aria-label="難易度" value={difficulty} onChange={event => setDifficulty(event.target.value)} className="block w-full min-h-11 bg-gray-950 border border-gray-700 rounded"><option value="all">すべて</option><option value="beginner">初級</option><option value="intermediate">中級</option><option value="advanced">上級</option></select></label>
-          <label className="block text-sm">完了状態<select aria-label="完了状態" value={completionFilter} onChange={event => setCompletionFilter(event.target.value)} className="block w-full min-h-11 bg-gray-950 border border-gray-700 rounded"><option value="all">すべて</option><option value="unfinished">未完了</option><option value="completed">完了済み・復習</option><option value="unaided">ヒント利用記録なしで完了</option><option value="hinted">前回ヒントを使って完了</option></select></label>
+          <label className="block text-sm">完了状態<select aria-label="完了状態" value={completionFilter} onChange={event => setCompletionFilter(event.target.value)} className="block w-full min-h-11 bg-gray-950 border border-gray-700 rounded"><option value="all">すべて</option><option value="unfinished">未完了</option><option value="completed">完了済み・復習</option><option value="unaided">前回ヒントなしで完了</option><option value="hinted">前回ヒントを使って完了</option></select></label>
           <Link href="/" tabIndex={0} className="inline-block min-h-11 text-blue-200 underline">ホームへ戻る</Link>
           {currentScenario ? <a tabIndex={0} href={`?lesson=${encodeURIComponent(currentScenario.id)}`} className="block min-h-11 text-blue-200 underline">この演習の固定リンク</a> : null}
           <p aria-live="polite" className="text-xs text-gray-300">{visibleScenarios.length} / {scenarios.length} 演習 · {completedIds.size} 完了</p>

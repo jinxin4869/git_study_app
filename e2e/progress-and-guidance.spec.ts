@@ -246,6 +246,8 @@ test('a completion that used hints lands in the review filter and a clean retry 
   await run(page, 'git status');
   await expect(page.getByText('演習を達成しました！', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /Level 1-3/ })).toHaveCount(0);
+  await page.getByLabel('完了状態').selectOption('unaided');
+  await expect(page.getByRole('button', { name: /Level 1-3/ })).toBeVisible();
   await page.reload();
   await page.getByLabel('完了状態').selectOption('completed');
   await expect(page.getByRole('button', { name: /Level 1-3/ })).toContainText(/完了済み・前回\d+秒/);
