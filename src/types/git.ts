@@ -69,7 +69,8 @@ export interface GitState {
       /** How the PR was merged; saves from before squash/rebase merge existed have no value and mean merge. */
       mergeMethod?: 'merge' | 'squash' | 'rebase';
       review?: { commitId: string; result: 'approved' | 'changes_requested'; body: string };
-      checks?: { commitId: string; status: 'success' | 'failure' };
+      /** run: the failed CI run's job, step and log, for gh run view/rerun; flaky failures pass when rerun. */
+      checks?: { commitId: string; status: 'success' | 'failure'; run?: { id: number; job: string; step: string; log: string; flaky?: boolean } };
       /** Review threads on a line; ids are unique across pull requests. */
       threads?: { id: number; path: string; line: number; body: string; commitId: string; resolved: boolean }[];
       /** Reviews by a named reviewer (a code owner, say): the latest result and the commit it was given on. */

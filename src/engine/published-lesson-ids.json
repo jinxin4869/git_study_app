@@ -152,6 +152,8 @@
   "github-stale-approval",
   "github-resolve-thread",
   "github-codeowners",
+  "github-ci-log",
+  "github-ci-rerun",
   "interactive-autosquash",
   "interactive-rebase-onto"
 ]

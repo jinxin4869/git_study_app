@@ -17,7 +17,8 @@ export function commandSuggestions(input: string, state: GitState): CommandSugge
   let path = false;
   if (!words.length) choices = ['git','gh','simulate','touch','echo','rm','ls','cd','clear','help'];
   else if (words.length === 1 && words[0] === 'git') choices = [...supportedCommands,'help','--help'];
-  else if (words.length === 1 && words[0] === 'gh') choices = ['pr'];
+  else if (words.length === 1 && words[0] === 'gh') choices = ['pr','run'];
+  else if (words.join(' ') === 'gh run') choices = ['view','rerun'];
   else if (words.join(' ') === 'gh pr') choices = ['create','view','checks','ready','edit','merge','close'];
   else if (words[0] === 'gh' && words[1] === 'pr' && words.length >= 3 && prefix.startsWith('-')) choices = completionFlags(words.slice(0,3).join(' '));
   else if (words[0] === 'gh' && words[1] === 'pr' && ['edit','create'].includes(words[2]) && words.at(-1) === '--base') choices = Object.keys(state.mockServers.origin?.branches ?? {});
