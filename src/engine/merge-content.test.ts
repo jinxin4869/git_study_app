@@ -3,7 +3,8 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { mergeContent } from './merge-content';
+import { mergeContent, mergeTrees } from './merge-content';
+import { mergeBase } from './revisions';
 import { assessGoal } from './goal-checker';
 import { scenarios } from './scenarios';
 import { GitEngine } from './git-simulator';
@@ -84,5 +85,24 @@ describe('line merging against real Git', () => {
     const lessonEngine=new GitEngine(scenario.initialState);
     const result=lessonEngine.execute('git status --help');
     expect(assessGoal(lessonEngine.getState(),scenario,'git status --help',result).met).toBe(false);
+  });
+});
+
+describe('shared merge primitives', () => {
+  it('merges trees path by path and reports conflicts without dropping either side', () => {
+    const base = { same: 'x', edited: 'a\nb\nc', removed: 'gone', clash: 'v1' };
+    const ours = { same: 'x', edited: 'A\nb\nc', removed: 'gone', clash: 'v2', added: 'mine' };
+    const theirs = { same: 'x', edited: 'a\nb\nC', clash: 'v3' };
+    const { tree, conflictedPaths } = mergeTrees(base, ours, theirs, 'feature');
+    expect(tree).toEqual({ same: 'x', edited: 'A\nb\nC', clash: '<<<<<<< HEAD\nv2\n=======\nv3\n>>>>>>> feature', added: 'mine' });
+    expect(conflictedPaths).toEqual(['clash']);
+  });
+
+  it('finds the nearest common ancestor or reports unrelated histories', () => {
+    const commit = (id: string, parents: string[]) => ({ id, parents, message: id, author: 'test', timestamp: 0, changes: [], tree: {} });
+    const commits = { c0: commit('c0', []), c1: commit('c1', ['c0']), c2: commit('c2', ['c1']), c3: commit('c3', ['c1']), m: commit('m', ['c2', 'c3']), x: commit('x', []) };
+    expect(mergeBase(commits, 'c2', 'c3')).toBe('c1');
+    expect(mergeBase(commits, 'm', 'c3')).toBe('c3');
+    expect(mergeBase(commits, 'c2', 'x')).toBeNull();
   });
 });

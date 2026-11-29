@@ -3,11 +3,11 @@ import { generateDiff } from '@/utils/diff-utils';
 import { cleanPreview } from './clean-preview';
 import { headTree, indexTree, sameTree, cleanTrackedFiles, inSparseScope, sparseTree, untrackedFiles, dictionary, cloneGitData, normalizeGitData } from './git-state';
 import { githubCommand } from './github-simulator';
-import { copyHistory, isAncestor, resolveRevision } from './revisions';
+import { copyHistory, isAncestor, mergeBase, resolveRevision } from './revisions';
 import { advancedCommand } from './advanced-simulator';
 import { isIgnored } from './gitignore';
 import { diffLines } from 'diff';
-import { mergeContent } from './merge-content';
+import { mergeTrees } from './merge-content';
 import { tokenizeCommand, validateCommandOptions, commandHelp, commandSyntax, unsupportedArgument } from './command-input';
 import { inspectCommand } from './inspect-commands';
 import { isUnmerged, hasUnmergedPaths, clearUnmergedPaths } from './conflicts';
@@ -527,7 +527,7 @@ export class GitEngine {
     }
 
     // 共通の祖先（マージベース）を検索
-    const mergeBaseId = this.findMergeBase(currentHeadId, targetCommitId);
+    const mergeBaseId = mergeBase(this.state.commits, currentHeadId, targetCommitId);
     if (!mergeBaseId) {
       return { success: false, message: 'fatal: refusing to merge unrelated histories' };
     }
@@ -563,25 +563,12 @@ export class GitEngine {
       ...Object.keys(currentCommit.tree),
       ...Object.keys(targetCommit.tree)
     ]);
-
-    let hasConflict = false;
-    const conflictedPaths: string[] = [];
+    const { tree: newWD, conflictedPaths } = mergeTrees(baseCommit.tree, currentCommit.tree, targetCommit.tree, targetBranchName);
+    const hasConflict = conflictedPaths.length > 0;
     const newIndex = dictionary<FileChange>();
-    const newWD = dictionary<string>();
-
+    // Stage every cleanly merged path first, then deletions, in the same order as before.
     for (const file of allFiles) {
-      const baseContent = baseCommit.tree[file];
-      const currentContent = currentCommit.tree[file];
-      const targetContent = targetCommit.tree[file];
-
-      const merged = mergeContent(baseContent, currentContent, targetContent, targetBranchName);
-      if (merged.content !== undefined) newWD[file] = merged.content;
-      if (merged.conflict) {
-        hasConflict = true;
-        conflictedPaths.push(file);
-      } else if (merged.content !== undefined) {
-        newIndex[file] = { path: file, status: 'staged', content: merged.content };
-      }
+      if (!conflictedPaths.includes(file) && newWD[file] !== undefined) newIndex[file] = { path: file, status: 'staged', content: newWD[file] };
     }
 
     for (const file of allFiles) {
@@ -629,33 +616,6 @@ export class GitEngine {
    * Helper to find the best common ancestor (merge base) between two commits.
    * Uses Breadth-First Search.
    */
-  private findMergeBase(commitA: string, commitB: string): string | null {
-    const ancestorsA = new Set<string>();
-    const queueA = [commitA];
-    while (queueA.length > 0) {
-      const c = queueA.shift()!;
-      if (ancestorsA.has(c)) continue;
-      ancestorsA.add(c);
-      const commit = this.state.commits[c];
-      if (commit) {
-        queueA.push(...commit.parents);
-      }
-    }
-
-    const queueB = [commitB];
-    const visitedB = new Set<string>();
-    while (queueB.length > 0) {
-      const c = queueB.shift()!;
-      if (visitedB.has(c)) continue;
-      visitedB.add(c);
-      if (ancestorsA.has(c)) return c; // First common ancestor found
-      const commit = this.state.commits[c];
-      if (commit) {
-        queueB.push(...commit.parents);
-      }
-    }
-    return null;
-  }
 
   private init(): CommandResult {
     return { success: true, message: Object.keys(this.state.commits).length ? 'Reinitialized existing Git repository' : 'Initialized empty Git repository', newState: this.getState() };
@@ -1158,7 +1118,7 @@ export class GitEngine {
       if (this.state.HEAD.type !== 'branch') return { success: false, message: 'Switch to a branch before rebasing.' };
       const target = resolveRevision(this.state, targets[0]);
       if (!target) return { success: false, message: 'Target not found.' };
-      const common = this.findMergeBase(currentId, target);
+      const common = mergeBase(this.state.commits, currentId, target);
       if (!common) return { success: false, message: 'Unrelated histories.' };
       if (common === target && !interactive) return { success: true, message: 'Already up to date.' };
       remaining = [];
@@ -1233,25 +1193,7 @@ export class GitEngine {
   }
 
   private performThreeWayMerge(base: Commit, ours: Commit, theirs: Commit): { tree: Record<string, string>, hasConflict: boolean, conflictedPaths: string[] } {
-    const allFiles = new Set([
-      ...Object.keys(base.tree),
-      ...Object.keys(ours.tree),
-      ...Object.keys(theirs.tree)
-    ]);
-
-    const newTree = dictionary<string>();
-    let hasConflict = false;
-    const conflictedPaths: string[] = [];
-
-    for (const file of allFiles) {
-      const baseContent = base.tree[file];
-      const oursContent = ours.tree[file];
-      const theirsContent = theirs.tree[file];
-
-      const merged = mergeContent(baseContent, oursContent, theirsContent, theirs.id.substring(0, 7));
-      if (merged.content !== undefined) newTree[file] = merged.content;
-      if (merged.conflict) { hasConflict = true; conflictedPaths.push(file); }
-    }
-    return { tree: newTree, hasConflict, conflictedPaths };
+    const { tree, conflictedPaths } = mergeTrees(base.tree, ours.tree, theirs.tree, theirs.id.substring(0, 7));
+    return { tree, hasConflict: conflictedPaths.length > 0, conflictedPaths };
   }
 }
