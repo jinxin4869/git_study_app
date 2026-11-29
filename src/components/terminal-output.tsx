@@ -1,14 +1,22 @@
 'use client';
 
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useId, useLayoutEffect, useRef, useState } from 'react';
 
 export interface TerminalLine {
   type: 'command' | 'success' | 'error' | 'info';
   content: string;
 }
 
+/** Rows depend only on `lines`, so following/copy state changes and keystrokes elsewhere skip re-rendering them. */
+const TerminalLines = memo(function TerminalLines({ lines }: { lines: TerminalLine[] }) {
+  return lines.map((line, index) => <div key={index}
+    className={`whitespace-pre-wrap break-words ${line.type === 'error' ? 'text-red-400' : 'text-green-400'}`}>
+    {line.content}
+  </div>);
+});
+
 /** Scroll only this viewport. Reading older output suspends following until explicitly resumed. */
-export function TerminalOutput({ lines }: { lines: TerminalLine[] }) {
+export const TerminalOutput = memo(function TerminalOutput({ lines }: { lines: TerminalLine[] }) {
   const manualCopyId = useId();
   const [copyState, setCopyState] = useState<'idle' | 'copying' | 'copied' | 'manual'>('idle');
   const [manualText, setManualText] = useState('');
@@ -67,10 +75,7 @@ export function TerminalOutput({ lines }: { lines: TerminalLine[] }) {
       }}
       className="flex-1 min-h-20 overflow-auto p-4 font-mono text-sm focus-visible:outline-2 focus-visible:outline-blue-400">
       <div ref={content} className="space-y-2">
-        {lines.map((line, index) => <div key={index}
-          className={`whitespace-pre-wrap break-words ${line.type === 'error' ? 'text-red-400' : 'text-green-400'}`}>
-          {line.content}
-        </div>)}
+        <TerminalLines lines={lines} />
       </div>
     </div>
     <button tabIndex={0} type="button" onClick={() => {
@@ -82,4 +87,4 @@ export function TerminalOutput({ lines }: { lines: TerminalLine[] }) {
       {hasNewOutput ? '新しい出力があります · ' : !isFollowing ? '過去の出力を表示中 · ' : ''}最新の出力へ戻る
     </button>
   </div>;
-}
+});
