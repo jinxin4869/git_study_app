@@ -67,7 +67,7 @@
 | E04 / 保留 | index表現の全面統一。E08/O03の前提にせず、具体的な不具合・保守上の必要性が見つかった部分を検討 |
 | A02/A09等の実機確認 / 対象外 | 実機IME・Safari・読み上げ等は利用者の指示で今回対象外。手順のみあり、検証済みではない |
 | P08/O08/O09等 / 保留 | アカウント・クラウド同期・外部計測・PWA等は利用目的が具体化した時に再検討 |
-| 判断待ち（Issue） | Next.js 16への移行（[#51](https://github.com/jinxin4869/git_study_app/issues/51)）、ESLint 10（[#52](https://github.com/jinxin4869/git_study_app/issues/52)）、削除済みの演習の記録がある場合の書き出し（[#53](https://github.com/jinxin4869/git_study_app/issues/53)）、途中保存と端末出力を上限で切るか（[#56](https://github.com/jinxin4869/git_study_app/issues/56)） |
+| 判断待ち（Issue） | 削除済みの演習の記録がある場合の書き出し（[#53](https://github.com/jinxin4869/git_study_app/issues/53)）、途中保存と端末出力を上限で切るか（[#56](https://github.com/jinxin4869/git_study_app/issues/56)） |
 
 上記は主な残件です。全候補と過去の対応根拠は[ロードマップ](remaining_work_roadmap.md)に保持します。
 
