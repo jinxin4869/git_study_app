@@ -52,3 +52,36 @@ retargetState.mockServers.origin.branches.release = 'c3';
 retargetState.github!.pullRequests[1].review = { commitId: 'c2', result: 'approved', body: '旧統合先を確認' };
 retargetState.github!.pullRequests[1].checks = { commitId: 'c2', status: 'success' };
 githubScenarios.push(retarget);
+
+// Squash and rebase merge rewrite the PR's commits, so the local branch is no longer an ancestor of main.
+const twoCommitPR = (id: string, title: string, description: string, goal: Scenario['goal'], solution: string[], mainMoved: boolean): Scenario => {
+  const lesson = exercise(id, title, description, true, goal, solution);
+  const state = lesson.initialState!;
+  const c3 = { ...c2, id: 'c3', message: 'Add login tests', parents: ['c2'], tree: { ...c2.tree, 'login.test.ts': 'test login' } };
+  state.commits.c3 = c3;
+  state.branches['feature/login'] = 'c3';
+  state.workingDirectory = { ...c3.tree };
+  state.remoteBranches['origin/feature/login'] = 'c3';
+  const server = state.mockServers.origin;
+  server.commits.c3 = c3;
+  server.branches['feature/login'] = 'c3';
+  if (mainMoved) {
+    // A teammate's change already on main, so the PR's commits are replayed on top of it.
+    server.commits.c4 = { ...c1, id: 'c4', message: 'Update docs', parents: ['c1'], tree: { ...c1.tree, 'README.md': 'Login guide' } };
+    server.branches.main = 'c4';
+  }
+  const pr = state.github!.pullRequests[1];
+  pr.headCommit = 'c3';
+  pr.review = { commitId: 'c3', result: 'approved', body: '確認しました' };
+  pr.checks = { commitId: 'c3', status: 'success' };
+  return lesson;
+};
+const cleanUp = ['git switch main', 'git pull origin main', 'git branch -D feature/login'];
+githubScenarios.push(
+  twoCommitPR('github-squash-merge', 'squash mergeで1つのコミットにまとめる', '承認とCIが揃ったPR #1を、2つのコミットを1つにまとめるsquash mergeで取り込みます。その後ローカルのmainを更新し、取り込み済みのfeature/loginを削除してください。git branch -dで消せない理由も確認します。',
+    { type: 'github_state', params: { status: 'merged', mergeMethod: 'squash', baseLog: ['Add login (#1)', 'Initial'], tree: { 'app.ts': 'version 2', 'login.test.ts': 'test login' }, localSynced: 'main', localBranchAbsent: 'feature/login' } },
+    ['gh pr merge 1 --squash', ...cleanUp], false),
+  twoCommitPR('github-rebase-merge', 'rebase mergeで履歴を一直線にする', 'mainには他の人の変更Update docsが先に入っています。承認とCIが揃ったPR #1をrebase mergeで取り込み、2つのコミットがmainの上へ新しいIDで載ることを確認します。その後ローカルのmainを更新し、feature/loginを削除してください。',
+    { type: 'github_state', params: { status: 'merged', mergeMethod: 'rebase', baseLog: ['Add login tests', 'Add login', 'Update docs', 'Initial'], tree: { 'app.ts': 'version 2', 'login.test.ts': 'test login', 'README.md': 'Login guide' }, localSynced: 'main', localBranchAbsent: 'feature/login' } },
+    ['gh pr merge 1 --rebase', ...cleanUp], true),
+);

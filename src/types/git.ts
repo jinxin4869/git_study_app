@@ -58,6 +58,8 @@ export interface GitState {
       number: number; title: string; body: string; base: string; head: string;
       headCommit: string; status: 'open' | 'merged' | 'closed';
       draft?: boolean;
+      /** How the PR was merged; saves from before squash/rebase merge existed have no value and mean merge. */
+      mergeMethod?: 'merge' | 'squash' | 'rebase';
       review?: { commitId: string; result: 'approved' | 'changes_requested'; body: string };
       checks?: { commitId: string; status: 'success' | 'failure' };
     }>;

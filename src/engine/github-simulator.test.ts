@@ -70,3 +70,73 @@ describe('Mock GitHub exercises', () => {
     expect(engine.getState().mockServers.origin.branches.main).toBe('c3');
   });
 });
+
+describe('squash and rebase merge', () => {
+  const lesson = (id: string) => new GitEngine(githubScenarios.find(s => s.id === id)!.initialState);
+  const serverLog = (engine: GitEngine) => {
+    const server = engine.getState().mockServers.origin;
+    const log: { id: string; message: string; parents: string[] }[] = [];
+    for (let id: string | undefined = server.branches.main; id; id = server.commits[id].parents[0]) log.push({ id, message: server.commits[id].message, parents: server.commits[id].parents });
+    return log;
+  };
+
+  it('requires exactly one merge method', () => {
+    const engine = lesson('github-squash-merge');
+    expect(engine.execute('gh pr merge 1').success).toBe(false);
+    expect(engine.execute('gh pr merge 1 --merge --squash').success).toBe(false);
+    expect(engine.getState().github!.pullRequests[1].status).toBe('open');
+  });
+
+  it('squashes the PR into one commit on main, so -d refuses the original branch', () => {
+    const engine = lesson('github-squash-merge');
+    expect(engine.execute('gh pr merge 1 --squash').message).toContain('git branch -D');
+    const [tip, previous] = serverLog(engine);
+    expect(tip).toMatchObject({ message: 'Add login (#1)', parents: ['c1'] });
+    expect(previous.id).toBe('c1');
+    expect(engine.getState().github!.pullRequests[1]).toMatchObject({ status: 'merged', mergeMethod: 'squash' });
+    expect(engine.execute('git switch main').success).toBe(true);
+    expect(engine.execute('git pull origin main').success).toBe(true);
+    expect(engine.execute('git branch -d feature/login').message).toBe('Branch is not fully merged.');
+    expect(engine.execute('git branch -D feature/login').success).toBe(true);
+  });
+
+  it('replays each PR commit onto main with new ids and no merge commit', () => {
+    const engine = lesson('github-rebase-merge');
+    engine.execute('gh pr merge 1 --rebase');
+    const log = serverLog(engine);
+    expect(log.map(entry => entry.message)).toEqual(['Add login tests', 'Add login', 'Update docs', 'Initial']);
+    expect(log.slice(0, 2).every(entry => entry.parents.length === 1 && !['c2', 'c3'].includes(entry.id))).toBe(true);
+    expect(engine.execute('gh pr view 1').message).toContain('状態: merged（rebase）');
+  });
+
+  it('refuses a rebase merge that conflicts or contains a merge commit, leaving the server unchanged', () => {
+    const conflicting = lesson('github-rebase-merge');
+    const state = conflicting.getState();
+    state.mockServers.origin.commits.c4.tree = { 'app.ts': 'teammate version' };
+    conflicting.loadState(state);
+    const before = JSON.stringify(conflicting.getState().mockServers.origin);
+    expect(conflicting.execute('gh pr merge 1 --rebase').message).toContain('競合');
+    expect(JSON.stringify(conflicting.getState().mockServers.origin)).toBe(before);
+
+    const merged = lesson('github-rebase-merge');
+    const withMerge = merged.getState();
+    const server = withMerge.mockServers.origin;
+    server.commits.m = { ...server.commits.c3, id: 'm', message: 'Merge main', parents: ['c3', 'c4'] };
+    server.branches['feature/login'] = 'm';
+    withMerge.github!.pullRequests[1].review = { commitId: 'm', result: 'approved', body: '' };
+    withMerge.github!.pullRequests[1].checks = { commitId: 'm', status: 'success' };
+    merged.loadState(withMerge);
+    expect(merged.execute('gh pr merge 1 --rebase').message).toContain('マージコミットを含むPR');
+    expect(merged.execute('gh pr merge 1 --squash').success).toBe(true);
+  });
+
+  it('treats a merged PR saved before merge methods existed as a merge commit', () => {
+    const scenario = githubScenarios.find(s => s.id === 'github-merge')!;
+    const engine = new GitEngine(scenario.initialState);
+    for (const command of scenario.solution!) engine.execute(command);
+    const state = engine.getState();
+    delete state.github!.pullRequests[1].mergeMethod;
+    expect(checkGoal(state, { ...scenario, goal: { type: 'github_state', params: { mergeMethod: 'merge' } } })).toBe(true);
+    expect(checkGoal(state, { ...scenario, goal: { type: 'github_state', params: { mergeMethod: 'squash' } } })).toBe(false);
+  });
+});
