@@ -68,7 +68,7 @@
     },
     {
       "name": "lucide-react",
-      "version": "1.49.0",
+      "version": "1.64.0",
       "license": "ISC",
       "source": "node_modules/lucide-react/LICENSE",
       "file": "public/licenses/packages/lucide-react.txt",
@@ -76,7 +76,7 @@
     },
     {
       "name": "next",
-      "version": "15.5.28",
+      "version": "15.5.29",
       "license": "MIT",
       "source": "node_modules/next/license.md",
       "file": "public/licenses/packages/next.txt",
@@ -84,7 +84,7 @@
     },
     {
       "name": "react",
-      "version": "19.3.0",
+      "version": "19.3.1",
       "license": "MIT",
       "source": "node_modules/react/LICENSE",
       "file": "public/licenses/packages/react.txt",
@@ -92,7 +92,7 @@
     },
     {
       "name": "react-dom",
-      "version": "19.3.0",
+      "version": "19.3.1",
       "license": "MIT",
       "source": "node_modules/react-dom/LICENSE",
       "file": "public/licenses/packages/react-dom.txt",

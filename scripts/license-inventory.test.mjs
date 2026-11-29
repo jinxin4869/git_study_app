@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { generate, check } from './license-inventory.mjs';
+import { generate, check, refreshCatalog, pruneTexts } from './license-inventory.mjs';
 
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'git-study-licenses-'));
@@ -83,5 +83,43 @@ test('distinguishes publisher README statements from bundled license text', () =
     assert.equal(data.packages[0].notices.length, 0);
     assert.equal(data.packages[0].contexts[0].fromLine, 4);
     assert.equal(check(root), 1);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+test('refreshes the direct dependency catalog after a version update', () => {
+  const root = fixture();
+  try {
+    mkdirSync(join(root, 'public/licenses/packages'), { recursive: true });
+    writeFileSync(join(root, 'public/licenses/packages/alpha.txt'), 'MIT\nCopyright Example\n');
+    const sha256 = '0'.repeat(64);
+    writeFileSync(join(root, 'public/licenses/sources.json'), JSON.stringify({ packages: [{ name: 'alpha', version: '1.0.0', license: 'MIT', source: 'node_modules/alpha/LICENSE', file: 'public/licenses/packages/alpha.txt', sha256 }], fonts: { licenses: [] } }));
+    writeFileSync(join(root, 'node_modules/alpha/package.json'), JSON.stringify({ name: 'alpha', version: '1.1.0' }));
+    writeFileSync(join(root, 'node_modules/alpha/LICENSE'), 'MIT\nCopyright 2026 Example\n');
+    const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
+    lock.packages['node_modules/alpha'].version = '1.1.0';
+    writeFileSync(join(root, 'package-lock.json'), JSON.stringify(lock));
+    assert.deepEqual(refreshCatalog(root), ['alpha']);
+    generate(root, 'test-profile');
+    assert.equal(check(root), 1);
+    assert.match(readFileSync(join(root, 'public/licenses/packages/alpha.txt'), 'utf8'), /2026/);
+    assert.deepEqual(refreshCatalog(root), []);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+test('removes texts no record references and reports them until removed', () => {
+  const root = fixture();
+  try {
+    generate(root, 'test-profile');
+    const leftover = 'public/licenses/dependency-texts/' + 'f'.repeat(64) + '.txt';
+    writeFileSync(join(root, leftover), 'notice of a previous version');
+    assert.throws(() => check(root), /Unreferenced license text.*fff/);
+    assert.deepEqual(pruneTexts(root), [leftover]);
+    assert.equal(check(root), 1);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+test('lists every stale upstream evidence entry in one message', () => {
+  const root = fixture();
+  try {
+    generate(root, 'test-profile');
+    writeFileSync(join(root, 'public/licenses/upstream-evidence.json'), JSON.stringify({ packages: [{ name: 'alpha', version: '0.9.0' }, { name: 'optional-platform', version: '1.0.0' }] }));
+    assert.throws(() => check(root), /Upstream evidence is stale: alpha, optional-platform/);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

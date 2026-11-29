@@ -39,7 +39,7 @@ test('explicit checkpoints resume interactive rebase after reload',async({page})
 test('resuming a checkpoint that already meets the goal records a missing completion',async({page})=>{
   await page.goto('/game?lesson=level-1-3');await run(page,'git status');await expect(page.getByText('演習を達成しました！',{exact:true})).toBeVisible();
   await transfer(page);await page.getByRole('button',{name:'現在の途中状態を保存',exact:true}).click();
-  // Stands in for a completion removed by another tab or a partial storage cleanup while the checkpoint survives.
+  // Stands in for a partial storage cleanup, or a completion write that failed before a reload, while the checkpoint survives.
   await page.evaluate(()=>localStorage.removeItem('git-learning:v1:complete:level-1-3'));
   await page.reload();await expect(page.getByRole('button',{name:/Level 1-3/})).not.toContainText('完了済み');
   await transfer(page);await page.getByRole('button',{name:'保存した途中状態を再開',exact:true}).click();
