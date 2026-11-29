@@ -1,3 +1,5 @@
+import type { CommandResult } from '@/types/git';
+
 export interface CommandToken { text: string; redirect?: boolean }
 
 /** Small literal tokenizer, not a shell: no expansion, pipelines, or process execution. */
@@ -136,4 +138,12 @@ export function completionFlags(command: string): string[] {
   if (syntax) return [...syntax.flags, ...syntax.values ?? [], ...syntax.assignments ?? []];
   const dedicated: Record<string,string[]> = {status:['--ignored'],commit:['-m','--amend','--no-edit'],switch:['-c','--create','-d','--detach','-t','--track'],rm:['-f','--cached']};
   return Object.hasOwn(dedicated,command) ? dedicated[command] : [];
+}
+
+/** The rejection message for an argument that a command parser does not accept. */
+export function unsupportedArgument(command: string, arg: string, supported: string, knownOptions: string[]): CommandResult {
+  const known = knownOptions.includes(arg.split('=')[0]) ||
+    knownOptions.some(option => !option.startsWith('--') && arg.startsWith(option) && arg !== option);
+  const reason = !arg.startsWith('-') || known ? 'このアプリでは未対応の引数' : '不明または未対応のオプション';
+  return { success: false, message: `git ${command}: ${reason}: ${arg}\n対応: ${supported}` };
 }
