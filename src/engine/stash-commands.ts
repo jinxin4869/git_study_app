@@ -64,7 +64,7 @@ export function stashCommand(state: GitState, args: string[]): CommandResult {
   }
   if (action !== 'pop' && action !== 'apply') return { success: false, message: 'Supported: stash push/list/show/apply/pop/drop' };
   if (!cleanTrackedFiles(state)) return { success: false, message: 'Commit or stash current changes before applying.' };
-  
+
   const hidden = Object.fromEntries(Object.entries(head).filter(([path]) => !inSparseScope(state, path)));
   // 'stash-s' is the conflict label the engine produced before (a 7-character prefix of its snapshot id).
   const merged = mergeTrees(dictionary(original), dictionary({ ...hidden, ...state.workingDirectory }), dictionary(entry.workingDirectory), 'stash-s');

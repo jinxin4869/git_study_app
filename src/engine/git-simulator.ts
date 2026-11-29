@@ -313,11 +313,6 @@ export class GitEngine {
     return { success: true, message: `HEAD is now at ${commitId.substring(0,7)} ${targetCommit.message}`, newState: this.state };
   }
 
-  /**
-   * Implements `git stash`.
-   * Supports push, pop, apply, list.
-   */
-
   private merge(args: string[]): CommandResult {
     const targets = args.filter(arg => !['--abort', '--no-ff', '--ff-only'].includes(arg));
     if ((args.includes('--abort') && args.length !== 1) || targets.length > 1 || targets.some(arg => arg.startsWith('-')) || (args.includes('--no-ff') && args.includes('--ff-only'))) return { success: false, message: 'このアプリは git merge [--no-ff|--ff-only] <一つのブランチ> または git merge --abort に対応しています。余分な引数は実行しません。' };
