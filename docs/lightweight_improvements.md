@@ -1,6 +1,6 @@
 # 軽量改善の対応と残件（2026-11-29 JST更新）
 
-この更新をmainへ取り込んだ状態を対象に、PR#16〜#35と#43〜#72の対応範囲を記録します。公開カタログは145演習です。以前の調査表より、このページと[ロードマップ冒頭の最新状況](remaining_work_roadmap.md)を優先します。全98候補を再評価した集計ではありません。
+この更新をmainへ取り込んだ状態を対象に、PR#16〜#35と#43〜#82の対応範囲を記録します。公開カタログは153演習です。以前の調査表より、このページと[ロードマップ冒頭の最新状況](remaining_work_roadmap.md)を優先します。全98候補を再評価した集計ではありません。
 
 ## ステータスの扱い
 
@@ -47,20 +47,23 @@
 | 2026-11-29 | [#69](https://github.com/jinxin4869/git_study_app/pull/69) | 3-way mergeとmerge-baseの探索の共通化 | E08 |
 | 2026-11-29 | [#70](https://github.com/jinxin4869/git_study_app/pull/70) | Next.js 16.4.6への移行（ビルドはTurbopack） | O04 |
 | 2026-11-29 | [#71](https://github.com/jinxin4869/git_study_app/pull/71)・[#72](https://github.com/jinxin4869/git_study_app/pull/72) | 模擬PRのsquash/rebase merge、`commit --fixup`・`rebase -i --autosquash`・`rebase --onto`と4演習（149演習） | G02/G07 |
+| 2026-11-29 | [#74](https://github.com/jinxin4869/git_study_app/pull/74)・[#75](https://github.com/jinxin4869/git_study_app/pull/75)・[#76](https://github.com/jinxin4869/git_study_app/pull/76) | remote・push・fetch・pullとstashの切り出し、状態を読むだけのコマンドで状態を複製しない・`execute`内の使われない複製をやめる | E08 |
+| 2026-11-29 | [#77](https://github.com/jinxin4869/git_study_app/pull/77) | 同じ時刻のコミットで、グラフの親を子より左に描く | E05 |
+| 2026-11-29 | [#80](https://github.com/jinxin4869/git_study_app/pull/80) | コミットの多い履歴でのグラフのブラウザ計測、状態が変わらないときは描き直さない。[結果](browser_performance_baseline.md) | O02 |
+| 2026-11-29 | [#81](https://github.com/jinxin4869/git_study_app/pull/81) | 範囲を指定したcherry-pick・revert、`git grep`と2演習（151演習） | G08 |
+| 2026-11-29 | [#82](https://github.com/jinxin4869/git_study_app/pull/82) | 模擬PRの保護ルール（直線の履歴の必須・古い承認の扱い）と2演習（153演習） | G04 |
 
 ## 一部完了の項目と残件
 
 | ID / ステータス | 完了した範囲 | 残る範囲 |
 | --- | --- | --- |
 | L06 / 一部完了 | 難易度・完了/未完了等の探索、49課題の再分類、所要時間の目安、各ブラウザでの自分の所要時間と復習の絞り込み（[#46](https://github.com/jinxin4869/git_study_app/pull/46)） | 利用者全体の所要時間の集計による目安の見直し（外部へ送らないため未実施） |
-| G04 / 一部完了 | Draftと準備完了・マージ拒否、base変更・再確認 | レビュースレッド、CODEOWNERS、保護ルール等 |
-| G08 / 一部完了 | cherry-pick -xの移植元記録 | 範囲移植・range-diff等 |
-| E05 / 一部完了 | ID衝突防止 | 時刻/ID生成器の注入・同時刻の順序検証等 |
+| G04 / 一部完了 | Draftと準備完了・マージ拒否、base変更・再確認、保護ルールの2つ（[#82](https://github.com/jinxin4869/git_study_app/pull/82)） | レビュースレッド、CODEOWNERS、ほかの保護ルール（[#79](https://github.com/jinxin4869/git_study_app/issues/79)） |
+| G08 / 一部完了 | cherry-pick -xの移植元記録、範囲の移植と`git grep`（[#81](https://github.com/jinxin4869/git_study_app/pull/81)） | range-diff等 |
 | E06/T09 / 一部完了 | 計測、基本/高度な操作列、保存境界、全公開教材の整合性検査 | 未検証分岐を評価し、具体的な不具合・新操作に応じて追加。今回追加済みのworktree/bisect/sparse/部分stage/todo検証を未着手には戻さない |
-| O01/O02 / 一部完了 | Node上の合成履歴の計測基盤、ブラウザでの端末出力の計測（[#57](https://github.com/jinxin4869/git_study_app/pull/57)） | グラフの描画のブラウザ計測、実機・長時間の利用 |
-| D06 / 一部完了 | 名義確認、資産/依存の棚卸しと出典・本文・hash記録 | 9種の固定版の独立したライセンス本文を未確保。native binaryを再配布する場合の条件確認。全配布形態の許諾確認完了ではない |
-| E08 / 一部完了 | 使われていないコードの削除（[#63](https://github.com/jinxin4869/git_study_app/pull/63)）、状態を読むだけのコマンドの切り出し（[#65](https://github.com/jinxin4869/git_study_app/pull/65)）、3-way mergeとmerge-baseの共通化（[#69](https://github.com/jinxin4869/git_study_app/pull/69)） | remote・stashの切り出し、`execute`の状態コピーの削減。前後の動作と性能を確かめて1つずつ進める |
-| O03 / 一部完了 | ブラウザでの計測と判断（[#57](https://github.com/jinxin4869/git_study_app/pull/57)）、端末の行の一覧のメモ化（[#66](https://github.com/jinxin4869/git_study_app/pull/66)）、上限を超えたときの途中保存の案内（[#59](https://github.com/jinxin4869/git_study_app/pull/59)） | 途中保存と端末出力を上限で切るかの判断（[#56](https://github.com/jinxin4869/git_study_app/issues/56)）。10,000行を超える長さは未計測 |
+| O01/O02 / 一部完了 | Node上の合成履歴の計測基盤、ブラウザでの端末出力の計測（[#57](https://github.com/jinxin4869/git_study_app/pull/57)）、グラフの描画のブラウザ計測と描き直しの省略（[#80](https://github.com/jinxin4869/git_study_app/pull/80)） | 実機・長時間の利用、1,000コミットを超える履歴 |
+| D06 / 一部完了 | 名義確認、資産/依存の棚卸しと出典・本文・hash記録 | 9種の固定版の独立したライセンス本文を未確保（扱いは[#78](https://github.com/jinxin4869/git_study_app/issues/78)で決める）。native binaryを再配布する場合の条件確認。全配布形態の許諾確認完了ではない |
+| O03 / 一部完了 | ブラウザでの計測と判断（[#57](https://github.com/jinxin4869/git_study_app/pull/57)）、端末の行の一覧のメモ化（[#66](https://github.com/jinxin4869/git_study_app/pull/66)）、上限を超えたときの途中保存の案内（[#59](https://github.com/jinxin4869/git_study_app/pull/59)）、上限で切らない判断（[#56](https://github.com/jinxin4869/git_study_app/issues/56)） | 10,000行を超える長さは未計測（途中保存で再現できない） |
 
 ## 未着手・保留／対象外の主な候補
 
