@@ -253,3 +253,21 @@ test('a completion that used hints lands in the review filter and a clean retry 
   await expect(page.getByRole('button', { name: /Level 1-3/ })).toContainText(/完了済み・前回\d+秒/);
   await expect(page.getByRole('button', { name: /Level 1-3/ })).not.toContainText('ヒント');
 });
+
+test('free practice can delete its own checkpoint and keeps every lesson record', async ({ page }) => {
+  await page.goto('/game'); await choose(page, 'Level 1-3'); await run(page, 'git status');
+  await expect(page.getByText('演習を達成しました！', { exact: true })).toBeVisible();
+  await page.goto('/game?lesson=free');
+  await run(page, 'echo "free" > notes.txt');
+  await page.getByText('途中状態・バックアップ', { exact: true }).click();
+  await page.getByRole('button', { name: '現在の途中状態を保存', exact: true }).click();
+  expect(await page.evaluate(key => localStorage.getItem(key), `${prefix}session:free`)).not.toBeNull();
+  await page.getByText('保存と再開', { exact: true }).click();
+  await page.getByRole('button', { name: '自由練習の途中保存を削除' }).click();
+  await expect(page.getByText('自由練習の保存した途中状態の記録を削除します。', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: '削除する', exact: true }).click();
+  expect(await page.evaluate(key => localStorage.getItem(key), `${prefix}session:free`)).toBeNull();
+  expect(await page.evaluate(key => localStorage.getItem(key), `${prefix}complete:level-1-3`)).not.toBeNull();
+  await page.getByRole('button', { name: 'notes.txtを開く' }).click();
+  await expect(page.locator('pre')).toHaveText('free');
+});
