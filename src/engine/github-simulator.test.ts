@@ -130,6 +130,37 @@ describe('squash and rebase merge', () => {
     expect(merged.execute('gh pr merge 1 --squash').success).toBe(true);
   });
 
+  it('lets -d delete a branch whose upstream already has the commits, as real Git does', () => {
+    const engine = lesson('github-squash-merge');
+    engine.execute('git push -u origin feature/login');
+    engine.execute('gh pr merge 1 --squash');
+    engine.execute('git switch main');
+    engine.execute('git pull origin main');
+    expect(engine.execute('git branch -d feature/login').success).toBe(true);
+  });
+
+  it('refuses to merge a PR whose head is already on the base', () => {
+    const engine = lesson('github-squash-merge');
+    const state = engine.getState();
+    state.mockServers.origin.branches.main = 'c3';
+    engine.loadState(state);
+    for (const method of ['--merge', '--squash', '--rebase']) expect(engine.execute(`gh pr merge 1 ${method}`).message).toContain('既に統合先に含まれています');
+    expect(engine.getState().github!.pullRequests[1].status).toBe('open');
+  });
+
+  it('does not accept the wrong method, a renamed branch, or a branch missing on both sides', () => {
+    const mergeLesson = githubScenarios.find(s => s.id === 'github-merge')!;
+    const squashed = new GitEngine(mergeLesson.initialState);
+    for (const command of ['simulate review approve 1', 'simulate ci pass 1', 'gh pr merge 1 --squash']) squashed.execute(command);
+    expect(checkGoal(squashed.getState(), mergeLesson)).toBe(false);
+
+    const scenario = githubScenarios.find(s => s.id === 'github-squash-merge')!;
+    const renamed = new GitEngine(scenario.initialState);
+    for (const command of ['gh pr merge 1 --squash', 'git switch main', 'git pull origin main', 'git branch -m feature/login old']) renamed.execute(command);
+    expect(checkGoal(renamed.getState(), scenario)).toBe(false);
+    expect(checkGoal(renamed.getState(), { ...scenario, goal: { type: 'github_state', params: { localSynced: 'nowhere' } } })).toBe(false);
+  });
+
   it('treats a merged PR saved before merge methods existed as a merge commit', () => {
     const scenario = githubScenarios.find(s => s.id === 'github-merge')!;
     const engine = new GitEngine(scenario.initialState);

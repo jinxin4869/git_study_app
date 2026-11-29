@@ -31,7 +31,7 @@ export const githubScenarios: Scenario[] = [
   exercise('github-ci-success', 'CIの成功を確認', '模擬CIを成功させ、PRのチェック結果を確認してください。', true,
     { type: 'github_state', params: { checks: 'success', command: 'gh pr checks 1' } }, ['simulate ci pass 1', 'gh pr checks 1']),
   exercise('github-merge', '承認とCIを満たしてマージ', '未承認・CI待ちではマージできません。最新コミットへの承認とCI成功を揃え、mainへマージしてください。', true,
-    { type: 'github_state', params: { status: 'merged', tree: { 'app.ts': 'version 2' } } }, ['simulate review approve 1', 'simulate ci pass 1', 'gh pr merge 1 --merge']),
+    { type: 'github_state', params: { status: 'merged', mergeMethod: 'merge', tree: { 'app.ts': 'version 2' } } }, ['simulate review approve 1', 'simulate ci pass 1', 'gh pr merge 1 --merge']),
   exercise('github-close', '不要になったPRを閉じる', '採用しないPRを閉じてください。mainに変更を取り込みません。', true,
     { type: 'github_state', params: { status: 'closed', tree: { 'app.ts': 'version 1' } } }, ['gh pr close 1']),
   exercise('github-review-fix', 'レビュー修正後に再チェック', '修正依頼とCI失敗を受け、app.tsをversion 3へ修正してpushします。修正後のコミットに承認とCI成功を揃えてマージしてください。', true,
@@ -78,7 +78,7 @@ const twoCommitPR = (id: string, title: string, description: string, goal: Scena
 };
 const cleanUp = ['git switch main', 'git pull origin main', 'git branch -D feature/login'];
 githubScenarios.push(
-  twoCommitPR('github-squash-merge', 'squash mergeで1つのコミットにまとめる', '承認とCIが揃ったPR #1を、2つのコミットを1つにまとめるsquash mergeで取り込みます。その後ローカルのmainを更新し、取り込み済みのfeature/loginを削除してください。git branch -dで消せない理由も確認します。',
+  twoCommitPR('github-squash-merge', 'squash mergeで1つのコミットにまとめる', '承認とCIが揃ったPR #1を、2つのコミットを1つにまとめるsquash mergeで取り込みます。その後ローカルのmainを更新し、取り込み済みのfeature/loginを削除してください。このfeature/loginにはupstreamを設定していないので、git branch -dで消せない理由も確認します。',
     { type: 'github_state', params: { status: 'merged', mergeMethod: 'squash', baseLog: ['Add login (#1)', 'Initial'], tree: { 'app.ts': 'version 2', 'login.test.ts': 'test login' }, localSynced: 'main', localBranchAbsent: 'feature/login' } },
     ['gh pr merge 1 --squash', ...cleanUp], false),
   twoCommitPR('github-rebase-merge', 'rebase mergeで履歴を一直線にする', 'mainには他の人の変更Update docsが先に入っています。承認とCIが揃ったPR #1をrebase mergeで取り込み、2つのコミットがmainの上へ新しいIDで載ることを確認します。その後ローカルのmainを更新し、feature/loginを削除してください。',
