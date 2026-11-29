@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "profile": "darwin-arm64",
-  "lockSha256": "c8fde04acae60d1bf2e4eac0aa4bb2da59b4169b1f79d9f2c5cf8d615e0bbc85",
+  "lockSha256": "65be083b8be9e136db0bfc632935a478f7a1509a90209485fa2bd461a19d1973",
   "packages": [
     {
       "location": "node_modules/@alloc/quick-lru",
@@ -1832,23 +1832,6 @@
       "notices": [
         {
           "source": "node_modules/@types/deep-eql/LICENSE",
-          "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
-        }
-      ]
-    },
-    {
-      "location": "node_modules/@types/diff",
-      "name": "@types/diff",
-      "version": "7.0.2",
-      "license": "MIT",
-      "development": false,
-      "optional": false,
-      "resolved": "https://registry.npmjs.org/@types/diff/-/diff-7.0.2.tgz",
-      "integrity": "sha512-JSWRMozjFKsGlEjiiKajUjIJVKuKdE3oVy2DNtK+fUo8q82nhFZ2CPQwicAIkXrofahDXrWJ7mjelvZphMS98Q==",
-      "evidence": "notices-collected",
-      "notices": [
-        {
-          "source": "node_modules/@types/diff/LICENSE",
           "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
         }
       ]
@@ -3737,12 +3720,12 @@
     {
       "location": "node_modules/diff",
       "name": "diff",
-      "version": "8.0.4",
+      "version": "9.0.0",
       "license": "BSD-3-Clause",
       "development": false,
       "optional": false,
-      "resolved": "https://registry.npmjs.org/diff/-/diff-8.0.4.tgz",
-      "integrity": "sha512-DPi0FmjiSU5EvQV0++GFDOJ9ASQUVFh5kD+OzOnYdi7n3Wpm9hWWGfB/O2blfHcMVTL5WkQXSnRiK9makhrcnw==",
+      "resolved": "https://registry.npmjs.org/diff/-/diff-9.0.0.tgz",
+      "integrity": "sha512-svtcdpS8CgJyqAjEQIXdb3OjhFVVYjzGAPO8WGCmRbrml64SPw/jJD4GoE98aR7r25A0XcgrK3F02yw9R/vhQw==",
       "evidence": "notices-collected",
       "notices": [
         {

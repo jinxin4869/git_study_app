@@ -17,14 +17,14 @@ trap "rm -rf \"$work\"" EXIT
 mkdir -p "$work/scripts" "$work/public/licenses"
 cp "$src/package.json" "$src/package-lock.json" "$work/"
 cp "$src/scripts/license-inventory.mjs" "$work/scripts/"
-cp -R "$src/public/licenses/sources.json" "$src/public/licenses/packages" "$work/public/licenses/"
+cp -R "$src/public/licenses/sources.json" "$src/public/licenses/README.md" "$src/public/licenses/packages" "$work/public/licenses/"
 cd "$work"
 $npm ci --ignore-scripts --no-audit --no-fund --loglevel=error
 node scripts/license-inventory.mjs --catalog >/dev/null
 node scripts/license-inventory.mjs
 cp public/licenses/dependencies/*.json "$src/public/licenses/dependencies/"
 cp public/licenses/dependency-texts/*.txt "$src/public/licenses/dependency-texts/"
-cp public/licenses/sources.json "$src/public/licenses/"
+cp public/licenses/sources.json public/licenses/README.md "$src/public/licenses/"
 cp public/licenses/packages/*.txt "$src/public/licenses/packages/"'
 
 sh -c "$collect" collect "$PWD" 'npx --yes npm@10'

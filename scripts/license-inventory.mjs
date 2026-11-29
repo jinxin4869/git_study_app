@@ -68,6 +68,17 @@ export function generate(root, profile = `${platform()}-${arch()}`) {
   return manifest;
 }
 
+const README = 'public/licenses/README.md';
+// Rows of the "Direct packages" table: | name | version | [license](packages/file.txt) |
+const README_ROW = /^\| ([^|]+?) \| ([^|]+?) \| (\[[^\]]+\]\(packages\/[^)]+\)) \|$/gm;
+/** The served README repeats each direct package's version, so it is rewritten whenever the catalog moves. */
+function syncReadmeVersions(root, catalog) {
+  const path = join(root, README);
+  if (!existsSync(path)) return;
+  const versions = new Map(catalog.packages.map(item => [item.name, item.version]));
+  writeFileSync(path, readFileSync(path, 'utf8').replace(README_ROW, (row, name, version, link) => versions.has(name) ? `| ${name} | ${versions.get(name)} | ${link} |` : row));
+}
+
 /** Copy the installed license of each direct dependency whose locked version moved. Scope changes stay manual. */
 export function refreshCatalog(root) {
   const path = join(root, 'public/licenses/sources.json');
@@ -85,6 +96,7 @@ export function refreshCatalog(root) {
     refreshed.push(item.name);
   }
   writeFileSync(path, JSON.stringify(catalog, null, 2) + '\n');
+  syncReadmeVersions(root, catalog);
   return refreshed;
 }
 
@@ -141,6 +153,11 @@ export function check(root) {
       if (!item.file.startsWith('public/licenses/') || item.file.split('/').includes('..') || digest(readFileSync(join(root, item.file))) !== item.sha256) throw new Error('Original license catalog changed');
     }
     for (const item of catalog.packages) if (lock.packages[`node_modules/${item.name}`]?.version !== item.version) throw new Error(`Direct dependency catalog is stale: ${item.name}`);
+    if (existsSync(join(root, README))) {
+      const rows = new Map([...readFileSync(join(root, README), 'utf8').matchAll(README_ROW)].map(([, name, version]) => [name, version]));
+      const stale = catalog.packages.filter(item => rows.get(item.name) !== item.version).map(item => item.name);
+      if (stale.length || rows.size !== catalog.packages.length) throw new Error(`License README table is stale: ${stale.join(', ') || 'rows differ from the catalog'}`);
+    }
   }
   const upstreamPath = join(root, 'public/licenses/upstream-evidence.json');
   if (existsSync(upstreamPath)) {
