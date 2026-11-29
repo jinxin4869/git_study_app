@@ -160,6 +160,8 @@ V8で計測し、端末の一覧・`coverage/index.html`・`coverage/coverage-su
 
 `npm run bench`で、100・500・1,000コミットの合成データを使い、グラフ配置・snapshotコピー・status・リモート差分計算を測定します。結果は端末と`benchmark-results/scaling.json`に出力します。通常テストやCIには含めません。Node上の計算時間の測定であり、ブラウザの描画性能とは異なります。[測定条件と読み方](docs/performance_baseline.md)を参照してください。
 
+ブラウザでの端末の応答・DOM・メモリ・途中保存は、`npm run build`のあと`npm run bench:browser`で測ります（`CPU_THROTTLE=4`でCPUを4倍遅くした条件）。結果は`benchmark-results/browser-terminal*.json`に出力し、CIには含めません。[結果と判断](docs/browser_performance_baseline.md)を参照してください。
+
 ### ブラウザのE2Eテスト
 
 Playwrightで画面操作を確認します。初回はChromium・Firefox・WebKitとOSライブラリをインストールしてください。
