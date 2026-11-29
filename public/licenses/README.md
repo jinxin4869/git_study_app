@@ -28,7 +28,7 @@ lucide-reactの文書にはFeather由来部分のMIT表示も含まれるため�
 
 ## Extended inventory (2026-10-25)
 
-- [macOS/ARM](dependencies/darwin-arm64.json), [Linux/ARM](dependencies/linux-arm64.json), [Linux/x64](dependencies/linux-x64.json): all 529 lockfile package locations; installed notices and metadata-only evidence are distinguished.
+- [macOS/ARM](dependencies/darwin-arm64.json), [Linux/ARM](dependencies/linux-arm64.json), [Linux/x64](dependencies/linux-x64.json): all 519 lockfile package locations; installed notices and metadata-only evidence are distinguished.
 - [Version-pinned upstream evidence](upstream-evidence.json): additional source-repository texts for 25 packages; 9 remain publisher metadata/README context only. A build repository license is not a verdict on its bundled native libraries.
 - [Pinned font binary provenance](font-binaries.json): all 135 self-hosted WOFF2 files, exact official source URLs and SHA-256.
 - [Original icon and retired assets](assets.json), [project MIT](project-MIT.txt).

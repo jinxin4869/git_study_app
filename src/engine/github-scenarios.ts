@@ -34,7 +34,7 @@ export const githubScenarios: Scenario[] = [
     { type: 'github_state', params: { status: 'merged', mergeMethod: 'merge', tree: { 'app.ts': 'version 2' } } }, ['simulate review approve 1', 'simulate ci pass 1', 'gh pr merge 1 --merge']),
   exercise('github-close', '不要になったPRを閉じる', '採用しないPRを閉じてください。mainに変更を取り込みません。', true,
     { type: 'github_state', params: { status: 'closed', tree: { 'app.ts': 'version 1' } } }, ['gh pr close 1']),
-  exercise('github-review-fix', 'レビュー修正後に再チェック', '修正依頼とCI失敗を受け、app.tsをversion 3へ修正してpushします。修正後のコミットに承認とCI成功を揃えてマージしてください。', true,
+  exercise('github-review-fix', 'レビュー修正後に再チェック', '修正依頼とCI失敗を受け、app.tsをversion 3へ修正してpushします。このリポジトリは新しいpushで古い承認を取り消す設定なので、修正後のコミットに承認とCI成功を揃えてマージしてください。', true,
     { type: 'github_state', params: { status: 'merged', tree: { 'app.ts': 'version 3' } } }, [
       'simulate review request-changes 1 --body "修正してください"', 'simulate ci fail 1',
       'echo "version 3" > app.ts', 'git add app.ts', 'git commit -m "Address review"', 'git push origin feature/login',
